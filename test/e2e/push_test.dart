@@ -160,6 +160,39 @@ void main() {
       },
     );
 
+    // Tor Helge: «🎉 foran melding i notification når jeg blir tagget,
+    // enten meg spesifikt eller en tag for flere som @mannfolk eller @alle»
+    test('a notification that tags her starts with 🎉', () async {
+      final timeline = await channel(carol, 'general').getTimeline();
+      final general = channel(bob, 'general');
+      final plain = await general.sendTextEvent('Berre prat');
+      final byName = await general.sendTextEvent('@carol kjem du?');
+      final byRole = await general.sendTextEvent('@spillkveld no!');
+      final all = await general.sendTextEvent('@alle middag');
+      // A reply to her mentions her, but tags no one
+      final bobsTimeline = await general.getTimeline();
+      final hers = await channel(carol, 'general').sendTextEvent('Kven kjem?');
+      final reply = await general.sendTextEvent(
+        'Eg',
+        inReplyTo: await arrives(
+          bobsTimeline,
+          'her message',
+          (e) => e.eventId == hers,
+        ),
+      );
+      final text = <String?, String>{};
+      for (final id in [plain, byName, byRole, all, reply]) {
+        final event = await arrives(timeline, id!, (e) => e.eventId == id);
+        final body = event.calcUnlocalizedBody(hideReply: true);
+        text[id] = gruppechatNotificationText(event, body);
+      }
+      expect(text[plain], 'Berre prat');
+      expect(text[byName], '🎉 @carol kjem du?');
+      expect(text[byRole], '🎉 @spillkveld no!');
+      expect(text[all], '🎉 @alle middag');
+      expect(text[reply], 'Eg');
+    });
+
     test('unmuting removes the wake rule', () async {
       await channel(carol, 'spill').setPushRuleState(PushRuleState.notify);
       await eventually(

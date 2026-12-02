@@ -1633,6 +1633,8 @@ class ChatController extends State<ChatPageWithRoom>
       case AddPopupMenuActions.location:
         sendLocationAction();
         return;
+      case AddPopupMenuActions.voiceMessage:
+        return;
     }
   }
 
@@ -1838,4 +1840,6 @@ enum AddPopupMenuActions {
   photoCamera,
   videoCamera,
   location,
+  // Gruppechat: recording starts in the input row, which holds the recorder
+  voiceMessage,
 }

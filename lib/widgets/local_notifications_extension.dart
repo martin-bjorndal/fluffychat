@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/channel_mute.dart';
+import 'package:fluffychat/gruppechat/matrix_group.dart';
 import 'package:fluffychat/gruppechat/screenshot_block.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
 import 'package:fluffychat/gruppechat/web_notifications.dart';
@@ -56,15 +57,19 @@ extension LocalNotificationsExtension on MatrixState {
     // app can't block them (lib/gruppechat/screenshot_block.dart)
     final body = gruppechatHiddenHere(event.room)
         ? l10n.newMessageInFluffyChat
-        : await event.calcLocalizedBody(
-            MatrixLocals(L10n.of(context)),
-            withSenderNamePrefix:
-                !event.room.isDirectChat ||
-                event.room.lastEvent?.senderId == client.userID,
-            plaintextBody: true,
-            hideReply: true,
-            hideEdit: true,
-            removeMarkdown: true,
+        // Gruppechat: "🎉 " first when it tags the user
+        : gruppechatNotificationText(
+            event,
+            await event.calcLocalizedBody(
+              MatrixLocals(L10n.of(context)),
+              withSenderNamePrefix:
+                  !event.room.isDirectChat ||
+                  event.room.lastEvent?.senderId == client.userID,
+              plaintextBody: true,
+              hideReply: true,
+              hideEdit: true,
+              removeMarkdown: true,
+            ),
           );
     final avatarUrl = event.room.avatar;
 

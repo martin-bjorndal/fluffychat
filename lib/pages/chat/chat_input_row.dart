@@ -6,6 +6,7 @@
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/gallery_button.dart';
+import 'package:fluffychat/gruppechat/voice_menu.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
@@ -147,7 +148,11 @@ class ChatInputRow extends StatelessWidget {
                       useRootNavigator: true,
                       icon: const Icon(Icons.add_circle_outline),
                       iconColor: theme.colorScheme.onPrimaryContainer,
-                      onSelected: controller.onAddPopupMenuButtonSelected,
+                      // Gruppechat: a voice message from the menu too
+                      onSelected: (choice) =>
+                          choice == AddPopupMenuActions.voiceMessage
+                          ? recordingViewModel.startRecording(controller.room)
+                          : controller.onAddPopupMenuButtonSelected(choice),
                       itemBuilder: (BuildContext context) => [
                         // Gruppechat: a location or a poll can't be an answer
                         if (PlatformInfos.isMobile &&
@@ -213,6 +218,27 @@ class ChatInputRow extends StatelessWidget {
                           ),
                           PopupMenuDivider(),
                         ],
+                        // Gruppechat: recording a voice message, which the
+                        // mic button only does on a long press
+                        // (lib/gruppechat/voice_menu.dart)
+                        if (gruppechatVoiceInAddMenu(
+                          canRecord: PlatformInfos.platformCanRecord,
+                          editing: controller.editEvent != null,
+                        ))
+                          PopupMenuItem(
+                            value: AddPopupMenuActions.voiceMessage,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    theme.colorScheme.onPrimaryContainer,
+                                foregroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                child: const Icon(Icons.mic_none_outlined),
+                              ),
+                              title: Text(L10n.of(context).voiceMessage),
+                              contentPadding: const EdgeInsets.all(0),
+                            ),
+                          ),
                         PopupMenuItem(
                           value: AddPopupMenuActions.media,
                           child: ListTile(

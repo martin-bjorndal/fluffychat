@@ -12,6 +12,7 @@ import 'package:fluffychat/gruppechat/chat_backup.dart';
 import 'package:fluffychat/gruppechat/chat_notifications.dart';
 import 'package:fluffychat/gruppechat/message_lifetime.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
+import 'package:fluffychat/gruppechat/unread_tab.dart';
 import 'package:fluffychat/gruppechat/web_notifications.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
@@ -186,6 +187,7 @@ class MatrixState extends State<Matrix> {
   final gruppechatWakeRules = <String, GruppechatWakeRules>{};
   final gruppechatExpiringMedia = <String, GruppechatExpiringMedia>{};
   final gruppechatReadNotifications = <String, ReadChatNotificationsWatcher>{};
+  final gruppechatUnreadTabs = <String, GruppechatUnreadTab>{};
   final onLogoutSub = <String, StreamSubscription<LoginState>>{};
   final onUiaRequest = <String, StreamSubscription<UiaRequest>>{};
 
@@ -309,6 +311,14 @@ class MatrixState extends State<Matrix> {
           .putIfAbsent(name, () => ReadChatNotificationsWatcher(c))
           .start();
     }
+    // Gruppechat: the web app's tab shows how many messages are unread
+    // (lib/gruppechat/unread_tab.dart)
+    gruppechatUnreadTabs
+        .putIfAbsent(
+          name,
+          () => GruppechatUnreadTab(c, AppSettings.applicationName.value),
+        )
+        .start();
     // Gruppechat: a device that unlocked chat backup but never got signed
     // can't fetch earlier messages from it, so sign it once synced
     c.onSync.stream.first.then((_) => signThisDevice(c)).then(
@@ -370,6 +380,7 @@ class MatrixState extends State<Matrix> {
     gruppechatWakeRules.remove(name)?.cancel();
     gruppechatExpiringMedia.remove(name)?.cancel();
     gruppechatReadNotifications.remove(name)?.cancel();
+    gruppechatUnreadTabs.remove(name)?.cancel();
   }
 
   void initMatrix() {

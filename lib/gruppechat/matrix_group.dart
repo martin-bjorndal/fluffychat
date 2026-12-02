@@ -389,6 +389,31 @@ extension GruppechatEventExtension on Event {
     return text != null && mentionsEveryone(text);
   }
 
+  /// Whether this message tags the current user: by name, through one of
+  /// their roles, or with `@alle`. Answering their message alone doesn't,
+  /// though a reply mentions the one it answers.
+  bool get tagsMe {
+    final me = room.client.userID;
+    if (me == null || _newMentionText == null) return false;
+    if (mentionsOwnGroupRole || mentionsAllInChat) return true;
+    final mentioned =
+        content
+            .tryGetMap<String, Object?>('m.mentions')
+            ?.tryGetList<String>('user_ids')
+            ?.contains(me) ??
+        false;
+    if (!mentioned) return false;
+    if (inReplyToEventId() == null) return true;
+    // In a reply, only a tag in the text itself: a link to them, as the
+    // app sends a tag
+    final html = content
+        .tryGet<String>('formatted_body')
+        ?.replaceAll(RegExp(r'<mx-reply>.*</mx-reply>', dotAll: true), '');
+    return html != null &&
+        (html.contains('matrix.to/#/$me') ||
+            html.contains('matrix.to/#/${Uri.encodeComponent(me)}'));
+  }
+
   /// The text a message from someone else can mention people in, or null
   /// for the user's own messages, other events and edits. The quote in a
   /// reply is left out, so editing or quoting an old mention doesn't
@@ -472,3 +497,8 @@ List<Map<String, String?>> gruppechatRoleSuggestions(Room room, String search) {
         },
   ];
 }
+
+/// The text of a notification of [event]: with "🎉 " first when it tags
+/// the user, so a tag stands out among the other notifications.
+String gruppechatNotificationText(Event event, String body) =>
+    event.tagsMe ? '🎉 $body' : body;
