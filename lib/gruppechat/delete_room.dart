@@ -211,6 +211,24 @@ Future<void> _leave(Room room) async {
   }
 }
 
+/// Whether a change of [type] in the room [roomId] may change who is in,
+/// or who may do what in, [room] or one of its channels, and so whether
+/// it may be deleted.
+bool gruppechatChangesDeleteRights(Room room, String roomId, String type) {
+  if (!const {
+    EventTypes.RoomMember,
+    EventTypes.RoomPowerLevels,
+    EventTypes.RoomJoinRules,
+    EventTypes.SpaceChild,
+  }.contains(type)) {
+    return false;
+  }
+  if (roomId == room.id) return true;
+  // Only a space has channels; asking another room for them throws
+  return room.isSpace &&
+      room.spaceChildren.any((child) => child.roomId == roomId);
+}
+
 /// The red "delete" line at the bottom of a chat's details, for those who
 /// may delete it. Checked again when the state of the room or one of its
 /// channels changes, and when tapped.
@@ -235,18 +253,8 @@ class _GruppechatDeleteRoomTileState extends State<GruppechatDeleteRoomTile> {
 
   /// Whether [update] changes who is in, or who may do what in, this room
   /// or one of its channels.
-  bool _concerns(({String roomId, StrippedStateEvent state}) update) {
-    if (!const {
-      EventTypes.RoomMember,
-      EventTypes.RoomPowerLevels,
-      EventTypes.RoomJoinRules,
-      EventTypes.SpaceChild,
-    }.contains(update.state.type)) {
-      return false;
-    }
-    return update.roomId == room.id ||
-        room.spaceChildren.any((child) => child.roomId == update.roomId);
-  }
+  bool _concerns(({String roomId, StrippedStateEvent state}) update) =>
+      gruppechatChangesDeleteRights(room, update.roomId, update.state.type);
 
   /// Checks again: one check at a time, and once more after it at most,
   /// however many changes come in while it asks the server, so the last

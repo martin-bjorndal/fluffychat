@@ -8,6 +8,7 @@
 // only be checked on a phone.
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:fluffychat/gruppechat/effects.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
@@ -16,6 +17,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  // Synnøve: «enda mer fyrverkeri når noen skriver "gratulerer"», and «la
+  // fyrverkerishowet til sammen vare i 3-4 sekunder»
+  test('the fireworks for congratulations burst all through 3–4 seconds', () {
+    final duration = gruppechatEffectDuration(GruppechatEffect.fireworks);
+    expect(duration.inMilliseconds, inInclusiveRange(3000, 4000));
+    expect(gruppechatFireworksBursts, greaterThanOrEqualTo(12));
+    for (var seed = 0; seed < 20; seed++) {
+      final starts = gruppechatFireworksStarts(
+        gruppechatFireworksBursts,
+        Random(seed),
+      );
+      // Something bursts at every moment of the show, and the last fade
+      // by its end
+      for (var progress = 0.02; progress < 0.98; progress += 0.04) {
+        expect(
+          starts.any(
+            (start) =>
+                progress >= start &&
+                progress < start + gruppechatFireworksBurstLength,
+          ),
+          isTrue,
+          reason: 'seed $seed at $progress',
+        );
+      }
+      expect(
+        starts.every((s) => s + gruppechatFireworksBurstLength <= 1),
+        isTrue,
+      );
+    }
+  });
+
   test('every sound is in the app, and Android has the notification ones', () {
     for (final sound in GruppechatSound.values) {
       expect(File(sound.asset).existsSync(), isTrue, reason: sound.asset);

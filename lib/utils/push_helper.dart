@@ -224,13 +224,17 @@ Future<void> _tryPushHelper(
   // Calculate the body
   final body = event.type == EventTypes.Encrypted
       ? l10n.newMessageInFluffyChat
-      : await event.calcLocalizedBody(
-          matrixLocals,
-          plaintextBody: true,
-          withSenderNamePrefix: false,
-          hideReply: true,
-          hideEdit: true,
-          removeMarkdown: true,
+      // Gruppechat: "🎉 " first when it tags the user
+      : gruppechatNotificationText(
+          event,
+          await event.calcLocalizedBody(
+            matrixLocals,
+            plaintextBody: true,
+            withSenderNamePrefix: false,
+            hideReply: true,
+            hideEdit: true,
+            removeMarkdown: true,
+          ),
         );
 
   // The person object for the android message style notification

@@ -262,7 +262,7 @@ class _GruppechatEffectOverlayState extends State<GruppechatEffectOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3200),
+    duration: gruppechatEffectDuration(widget.play.effect),
   )..forward().whenComplete(widget.onDone);
   late final GruppechatEffect? _effect = widget.play.effect;
 
@@ -320,6 +320,32 @@ class _GruppechatEffectOverlayState extends State<GruppechatEffectOverlay>
   }
 }
 
+/// How long [effect] plays, or a floating emoji for null. Fireworks for
+/// «gratulerer» go on for a while: Synnøve wanted the show to last 3–4
+/// seconds.
+Duration gruppechatEffectDuration(GruppechatEffect? effect) =>
+    effect == GruppechatEffect.fireworks
+    ? const Duration(milliseconds: 3800)
+    : const Duration(milliseconds: 3200);
+
+/// How many rockets burst in the fireworks.
+const gruppechatFireworksBursts = 16;
+
+/// How long each burst lasts, as a share of the fireworks.
+const gruppechatFireworksBurstLength = 0.28;
+
+/// When each of [count] bursts goes off, as a share of the fireworks:
+/// the first at once, the rest spread over the show a little at random, so
+/// new ones keep coming until the last fade at the end.
+List<double> gruppechatFireworksStarts(int count, Random random) {
+  const last = 1 - gruppechatFireworksBurstLength;
+  return [
+    // The first right away
+    for (var i = 0; i < count; i++)
+      i == 0 ? 0.0 : ((i + random.nextDouble()) / count * last),
+  ];
+}
+
 class _Particle {
   /// Where across the screen it starts, 0 to 1.
   final double x;
@@ -333,9 +359,10 @@ class _Particle {
 
   _Particle(this.x, this.delay, this.size, this.spin, this.drift, this.color);
 
-  /// How far along its own flight it is at [progress], 0 to 1.
-  double lifeAt(double progress) =>
-      ((progress - delay) / (1 - delay)).clamp(0.0, 1.0);
+  /// How far along its own flight it is at [progress], 0 to 1: to the end
+  /// of the animation, or for [length] of it.
+  double lifeAt(double progress, {double? length}) =>
+      ((progress - delay) / (length ?? 1 - delay)).clamp(0.0, 1.0);
 
   /// 1, going to 0 over the last fifth of its flight [t].
   static double endingAt(double t) => t > 0.8 ? (1 - t) / 0.2 : 1.0;
@@ -356,16 +383,19 @@ class _Particle {
       GruppechatEffect.confetti => 90,
       GruppechatEffect.hearts => 28,
       GruppechatEffect.balloons => 14,
-      GruppechatEffect.fireworks => 5,
+      GruppechatEffect.fireworks => gruppechatFireworksBursts,
       GruppechatEffect.glitter => 120,
       GruppechatEffect.snow => 70,
       GruppechatEffect.cats || null => 22,
     };
+    final starts = effect == GruppechatEffect.fireworks
+        ? gruppechatFireworksStarts(count, random)
+        : null;
     return [
       for (var i = 0; i < count; i++)
         _Particle(
           random.nextDouble(),
-          random.nextDouble() * 0.35,
+          starts?[i] ?? random.nextDouble() * 0.35,
           0.6 + random.nextDouble() * 0.8,
           (random.nextDouble() - 0.5) * 12,
           (random.nextDouble() - 0.5) * 0.15,
@@ -403,8 +433,11 @@ class _EffectPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final glint = Paint();
+    final length = effect == GruppechatEffect.fireworks
+        ? gruppechatFireworksBurstLength
+        : null;
     for (final p in particles) {
-      final t = p.lifeAt(progress);
+      final t = p.lifeAt(progress, length: length);
       if (t <= 0 || t >= 1) continue;
       final fade = _Particle.endingAt(t);
       final paint = Paint()..color = p.color.withValues(alpha: fade);
@@ -461,7 +494,7 @@ class _EffectPainter extends CustomPainter {
             (0.15 + p.x * 0.7) * size.width,
             (0.2 + p.drift.abs() * 2) * size.height,
           );
-          const sparks = 18;
+          const sparks = 24;
           for (var i = 0; i < sparks; i++) {
             final angle = 2 * pi * i / sparks + p.spin;
             final reach = Curves.easeOut.transform(t) * 120 * p.size;
