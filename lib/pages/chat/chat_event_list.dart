@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/gruppechat/history.dart';
 import 'package:fluffychat/gruppechat/photo_stacks.dart';
 import 'package:fluffychat/gruppechat/polls.dart';
 import 'package:fluffychat/gruppechat/read_positions_widgets.dart';
@@ -124,11 +125,10 @@ class ChatEventList extends StatelessWidget {
                 }
                 return Builder(
                   builder: (context) {
-                    final visibleIndex = timeline.events.lastIndexWhere(
-                      (event) =>
-                          !event.isCollapsedState && event.isVisibleInGui,
-                    );
-                    if (visibleIndex > timeline.events.length - 50) {
+                    // Gruppechat: also when nothing shows, as after many
+                    // messages disappeared (lib/gruppechat/history.dart)
+                    if (!timeline.isRequestingHistory &&
+                        gruppechatLoadsHistoryBySelf(timeline)) {
                       WidgetsBinding.instance.addPostFrameCallback(
                         controller.requestHistory,
                       );

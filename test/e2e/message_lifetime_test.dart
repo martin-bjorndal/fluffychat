@@ -15,6 +15,7 @@ library;
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/gruppechat/history.dart';
 import 'package:fluffychat/gruppechat/message_lifetime.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,8 +37,9 @@ void main() {
     late String before;
     late String secret;
     late Event photo;
-    // Hours in the app; seconds here, so the test doesn't wait
-    const lifetime = Duration(seconds: 20);
+    // Hours in the app; a minute here, so the test doesn't wait long but
+    // a slow computer still sends the photo before it is up
+    const lifetime = Duration(minutes: 1);
 
     Event? byId(Timeline timeline, String eventId) =>
         timeline.events.firstWhereOrNull((e) => e.eventId == eventId);
@@ -136,6 +138,7 @@ void main() {
         await eventually(
           '$eventId is removed for ${timeline.room.client.userID}',
           () => byId(timeline, eventId)?.redacted ?? true,
+          timeout: lifetime + const Duration(seconds: 30),
         );
         final event = byId(timeline, eventId);
         if (event != null) {
@@ -189,4 +192,72 @@ void main() {
       expect(byId(carolTimeline, after)?.redacted, isFalse);
     });
   });
+
+  // When many messages have disappeared, a phone that opens the chat
+  // afterwards gets only what is left of them: removed messages and the
+  // removals, none of which shows. «Load more» then goes on until it finds
+  // something to show, so the chat isn't blank with older messages above.
+  group(
+    'Older messages after many have disappeared',
+    skip: skipWithoutTestServer,
+    () {
+      late Client alice;
+      late Client newcomer;
+      late String password;
+      late Room aliceChat;
+      late String before;
+      const lifetime = Duration(seconds: 5);
+      const gone = 150;
+
+      setUpAll(() async {
+        SharedPreferences.setMockInitialValues({});
+        await AppSettings.init(loadWebConfigFile: false);
+        alice = await logIn('alice');
+        (newcomer, password) = await signUpNewAccount(alice, 'frida');
+        (aliceChat, _) = await directChat(alice, newcomer);
+      });
+      tearDownAll(logOutEveryone);
+
+      test('«Load more» reaches the messages from before', () async {
+        final aliceTimeline = await aliceChat.getTimeline();
+        before = (await aliceChat.sendTextEvent('Før det forsvann'))!;
+        await gruppechatSetMessageLifetime(aliceChat, lifetime);
+        await eventually(
+          'alice sees the lifetime',
+          () => gruppechatMessageLifetime(aliceChat) == lifetime,
+        );
+        String? last;
+        for (var i = 0; i < gone; i++) {
+          last = await aliceChat.sendTextEvent('Forsvinn $i');
+        }
+        await eventually(
+          'the server removes the last of them',
+          () =>
+              aliceTimeline.events
+                  .firstWhereOrNull((e) => e.eventId == last)
+                  ?.redacted ??
+              false,
+          timeout: const Duration(minutes: 2),
+        );
+
+        // The newcomer opens the chat on a new phone
+        final phone = await logIn(
+          newcomer.userID!.localpart!,
+          password: password,
+        );
+        final chat = await joined(phone, aliceChat.id);
+        final timeline = await chat.getTimeline();
+        bool shown(Event e) => e.eventId == before && e.isVisibleInGui;
+        expect(timeline.events.any(shown), isFalse);
+
+        // and presses «Load more» once
+        await gruppechatRequestHistory(timeline);
+        expect(
+          timeline.events.any(shown),
+          isTrue,
+          reason: 'the message from before shows',
+        );
+      });
+    },
+  );
 }
