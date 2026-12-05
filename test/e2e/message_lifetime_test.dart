@@ -36,6 +36,7 @@ void main() {
     late GruppechatExpiringMedia aliceMedia;
     late String before;
     late String secret;
+    late String after;
     late Event photo;
     // Hours in the app; a minute here, so the test doesn't wait long but
     // a slow computer still sends the photo before it is up
@@ -180,7 +181,7 @@ void main() {
         'carol sees it is off',
         () => gruppechatMessageLifetime(carolChat) == null,
       );
-      final after = (await carolChat.sendTextEvent('Etter'))!;
+      after = (await carolChat.sendTextEvent('Etter'))!;
       final event = await arrives(
         aliceTimeline,
         'the message after',
@@ -190,6 +191,54 @@ void main() {
       await Future<void>.delayed(lifetime + const Duration(seconds: 3));
       expect(byId(aliceTimeline, after)?.redacted, isFalse);
       expect(byId(carolTimeline, after)?.redacted, isFalse);
+    });
+
+    // Only what is sent while it is on disappears; the server goes by the
+    // lifetime when each message arrives. Turning it off, on again or
+    // changing it leaves older messages as they were, in the app too.
+    test('changing it again leaves older messages alone', () async {
+      final later = DateTime.now().add(const Duration(days: 30));
+      void stays(String what) {
+        for (final timeline in [aliceTimeline, carolTimeline]) {
+          for (final eventId in [before, after]) {
+            final event = byId(timeline, eventId)!;
+            expect(
+              gruppechatExpiresAt(event),
+              isNull,
+              reason: '$what: $eventId',
+            );
+            expect(gruppechatIsGone(event, now: later), isFalse, reason: what);
+            expect(event.isVisibleInGui, isTrue, reason: what);
+          }
+        }
+      }
+
+      // It is off now, after being on
+      stays('turned off');
+
+      for (final lifetime in [
+        const Duration(hours: 1),
+        const Duration(hours: 3),
+      ]) {
+        await gruppechatSetMessageLifetime(aliceChat, lifetime);
+        await eventually(
+          'carol sees $lifetime',
+          () => gruppechatMessageLifetime(carolChat) == lifetime,
+        );
+        stays('set to $lifetime');
+      }
+
+      // What is sent now gets the new lifetime
+      final now = (await carolChat.sendTextEvent('Ny'))!;
+      final event = await arrives(
+        aliceTimeline,
+        'the new message',
+        (e) => e.eventId == now,
+      );
+      expect(
+        gruppechatExpiresAt(event),
+        event.originServerTs.add(const Duration(hours: 3)),
+      );
     });
   });
 

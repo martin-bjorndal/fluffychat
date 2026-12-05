@@ -65,12 +65,12 @@ DateTime? gruppechatExpiresAt(Event event) {
   }
   final state = event.room.getState(gruppechatLifetimeType);
   if (state is! Event) return null;
-  // Changed after it was sent: what it was before then
-  final lifetime = _lifetimeIn(
-    state.originServerTs.isAfter(event.originServerTs)
-        ? state.prevContent
-        : state.content,
-  );
+  // Changed after it was sent: the app can't tell what it was then, only
+  // the setting just before the change, not since when. So it shows no
+  // countdown and leaves hiding it to the server, which knows the lifetime
+  // each message got.
+  if (state.originServerTs.isAfter(event.originServerTs)) return null;
+  final lifetime = _lifetimeIn(state.content);
   return lifetime == null ? null : event.originServerTs.add(lifetime);
 }
 
