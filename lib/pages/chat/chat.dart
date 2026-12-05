@@ -15,6 +15,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/gruppechat/bot_commands.dart';
 import 'package:fluffychat/gruppechat/bubbles.dart';
 import 'package:fluffychat/gruppechat/camera.dart';
+import 'package:fluffychat/gruppechat/history.dart';
 import 'package:fluffychat/gruppechat/captions.dart';
 import 'package:fluffychat/gruppechat/chat_colors.dart';
 import 'package:fluffychat/gruppechat/chat_notifications.dart';
@@ -265,7 +266,11 @@ class ChatController extends State<ChatPageWithRoom>
 
   Future<void> requestHistory([_]) async {
     Logs().v('Requesting history...');
-    await timeline?.requestHistory(historyCount: _loadHistoryCount);
+    // Gruppechat: on until something shows, past messages that
+    // disappeared (lib/gruppechat/history.dart)
+    final timeline = this.timeline;
+    if (timeline == null) return;
+    await gruppechatRequestHistory(timeline, historyCount: _loadHistoryCount);
   }
 
   Future<void> requestFuture() async {
