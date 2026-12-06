@@ -140,8 +140,8 @@ class ChatView extends StatelessWidget {
                 backgroundColor: controller.selectedEvents.isEmpty
                     ? controller.activeThreadId != null
                           ? theme.colorScheme.secondaryContainer
-                          : appBarColors?.bar ??
-                                theme.colorScheme.surface.withAlpha(240)
+                          // Gruppechat: opaque, so messages don't show through
+                          : appBarColors?.bar ?? theme.colorScheme.surface
                     : theme.colorScheme.tertiaryContainer,
                 automaticallyImplyLeading: false,
                 leading: controller.selectMode
