@@ -3876,5 +3876,14 @@
     "gruppechatAvatarRingGlitter": "Glitter",
     "@gruppechatAvatarRingGlitter": {},
     "gruppechatAvatarRingChristmas": "Christmas ring",
-    "@gruppechatAvatarRingChristmas": {}
+    "@gruppechatAvatarRingChristmas": {},
+    "gruppechatSentAGif": "🖼️ {username} sent a GIF",
+    "@gruppechatSentAGif": {
+        "type": "String",
+        "placeholders": {
+            "username": {
+                "type": "String"
+            }
+        }
+    }
 }

@@ -366,5 +366,36 @@ void main() {
         isNull,
       );
     });
+
+    // «Gratulerer-fyrverkeri ved god jul også» (Tor Helge) and «når noen
+    // skriver "godt nyttår" så kommer det like mye fyrverkeri som når man
+    // skriver "gratulerer"» (Synnøve)
+    test('«god jul» and «godt nyttår» set off the same fireworks', () async {
+      for (final (text, says) in [
+        ('God jul!', true),
+        ('god jul og godt nyttår 🎄', true),
+        ('GODT NYTTÅR', true),
+        ('Godt nytt år, alle saman', true),
+        ('godt nyttår!!', true),
+        ('Ha ein god julaften', false),
+        ('Det var godt nytt', false),
+        ('Julegaver er gøy', false),
+      ]) {
+        final eventId = await bobChat.sendTextEvent(text);
+        final event = await arrives(
+          aliceTimeline,
+          text,
+          (e) => e.eventId == eventId && e.type == EventTypes.Message,
+        );
+        expect(gruppechatCongratulatesOf(event), says, reason: text);
+        if (says) {
+          expect(gruppechatPlayOf(event), (
+            effect: GruppechatEffect.fireworks,
+            emoji: '🎆',
+            chosen: false,
+          ), reason: text);
+        }
+      }
+    });
   });
 }

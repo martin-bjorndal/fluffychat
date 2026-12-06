@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/gruppechat/gifs.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:matrix/matrix.dart';
 
@@ -10,7 +11,10 @@ import 'package:matrix/matrix.dart';
 class MatrixLocals extends MatrixLocalizations {
   final L10n l10n;
 
-  MatrixLocals(this.l10n);
+  // Gruppechat: GIFs say they are GIFs (lib/gruppechat/gifs.dart)
+  MatrixLocals(this.l10n) {
+    gruppechatLocalizeGifs();
+  }
 
   @override
   String acceptedTheInvitation(String targetName) {
