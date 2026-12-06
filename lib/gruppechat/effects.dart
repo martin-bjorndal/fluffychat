@@ -93,23 +93,31 @@ final _floatingByBare = {
   for (final emoji in gruppechatFloatingEmojis) _bare(emoji): emoji,
 };
 
-/// «Gratulerer» and «gratulere», in any case, as a word of its own. Without
-/// a lookbehind, which Safari before 16.4 can't read.
+/// «Gratulerer» and «gratulere», «god jul» and «godt nyttår» (or «godt nytt
+/// år»), in any case, as words of their own. Without a lookbehind, which
+/// Safari before 16.4 can't read.
 final _congratulations = RegExp(
-  r'(^|[^\p{L}])gratulerer?(?!\p{L})',
+  r'(^|[^\p{L}])(gratulerer?|god\s+jul|godt\s+nytt\s*år)(?!\p{L})',
   caseSensitive: false,
   unicode: true,
 );
 
 /// Whether [event] says congratulations, which sets off fireworks over the
-/// chat: a text or /me message, not an edit and without an effect, with the
-/// word «gratulerer» in it, not only in the message it replies to.
-bool gruppechatCongratulatesOf(Event event) =>
-    _maySetOff(event, const {MessageTypes.Text, MessageTypes.Emote}) &&
-    // This runs for every message on each timeline update: the cheap check
-    // first, on the body with the quote of a reply
-    event.body.toLowerCase().contains('gratuler') &&
-    _congratulations.hasMatch(event.calcUnlocalizedBody(hideReply: true));
+/// chat: a text or /me message, not an edit and without an effect, with
+/// «gratulerer», «god jul» or «godt nyttår» in it, not only in the message
+/// it replies to.
+bool gruppechatCongratulatesOf(Event event) {
+  if (!_maySetOff(event, const {MessageTypes.Text, MessageTypes.Emote})) {
+    return false;
+  }
+  // This runs for every message on each timeline update: the cheap check
+  // first, on the body with the quote of a reply
+  final body = event.body.toLowerCase();
+  return (body.contains('gratuler') ||
+          body.contains('jul') ||
+          body.contains('nytt')) &&
+      _congratulations.hasMatch(event.calcUnlocalizedBody(hideReply: true));
+}
 
 /// Whether [event] may set off something over the chat its sender didn't
 /// choose: a message of one of [types], not deleted, not an edit and

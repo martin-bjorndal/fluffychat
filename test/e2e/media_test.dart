@@ -23,8 +23,11 @@ import 'package:fluffychat/gruppechat/stickers.dart';
 import 'package:fluffychat/gruppechat/video_opening.dart';
 import 'package:fluffychat/gruppechat/video_source.dart';
 import 'package:fluffychat/gruppechat/web_pick.dart';
+import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart' show BoxFit;
@@ -287,6 +290,51 @@ void main() {
       expect(event.fileDescription, isNull);
       final received = await event.downloadAndDecryptAttachment();
       expect(img.decodeGif(received.bytes)!.numFrames, 2);
+    });
+
+    // Above an answer the chat shows what it answers, as text
+    // (lib/pages/chat/events/reply_content.dart). A GIF is a picture to
+    // Matrix, but there it says GIF.
+    test('Bob answers a GIF, and his answer says it was a GIF', () async {
+      final l10n = await lookupL10n(const Locale('nb'));
+      final gif = await arrives(
+        bobTimeline,
+        'the GIF',
+        (e) => e.body == 'dans.gif',
+      );
+      final answer = await bob
+          .getRoomById(aliceChat.id)!
+          .sendTextEvent('Haha', inReplyTo: gif);
+      final event = await arrives(
+        bobTimeline,
+        "Bob's answer",
+        (e) => e.eventId == answer,
+      );
+      final quoted = (await event.getReplyEvent(bobTimeline))!;
+      String shown(Event e) => e.calcLocalizedBodyFallback(
+        MatrixLocals(l10n),
+        withSenderNamePrefix: false,
+        hideReply: true,
+        plaintextBody: true,
+      );
+      expect(shown(quoted), contains('sendte en gif'));
+      expect(shown(quoted), isNot(contains('bilde')));
+      // In the chat list and notifications too
+      expect(
+        await quoted.calcLocalizedBody(
+          MatrixLocals(l10n),
+          withSenderNamePrefix: true,
+        ),
+        contains('sendte en gif'),
+      );
+
+      // A photo is still a photo
+      final photo = await arrives(
+        bobTimeline,
+        'a photo',
+        (e) => e.messageType == MessageTypes.Image && !e.isGif,
+      );
+      expect(shown(photo), contains('sendte et bilde'));
     });
 
     test('a sticker shows while it is being sent, and arrives', () async {
