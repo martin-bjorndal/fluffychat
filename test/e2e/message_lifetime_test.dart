@@ -195,8 +195,10 @@ void main() {
 
     // Only what is sent while it is on disappears; the server goes by the
     // lifetime when each message arrives. Turning it off, on again or
-    // changing it leaves older messages as they were, in the app too.
-    test('changing it again leaves older messages alone', () async {
+    // changing it leaves older messages as they were, in the app too: what
+    // came before stays, and what was sent while it was on keeps counting
+    // down to when the server removes it.
+    test('changing it again leaves older messages as they were', () async {
       final later = DateTime.now().add(const Duration(days: 30));
       void stays(String what) {
         for (final timeline in [aliceTimeline, carolTimeline]) {
@@ -213,19 +215,50 @@ void main() {
         }
       }
 
-      // It is off now, after being on
-      stays('turned off');
-
-      for (final lifetime in [
-        const Duration(hours: 1),
-        const Duration(hours: 3),
-      ]) {
+      Future<void> set(Duration? lifetime) async {
         await gruppechatSetMessageLifetime(aliceChat, lifetime);
         await eventually(
           'carol sees $lifetime',
           () => gruppechatMessageLifetime(carolChat) == lifetime,
         );
-        stays('set to $lifetime');
+      }
+
+      // It is off now, after being on
+      stays('turned off');
+
+      // On for an hour, and carol sends something then
+      await set(const Duration(hours: 1));
+      stays('set to an hour');
+      final during = (await carolChat.sendTextEvent('Under'))!;
+      await arrives(
+        aliceTimeline,
+        'the message sent during the hour',
+        (e) => e.eventId == during,
+      );
+      void countsDown(String what) {
+        for (final timeline in [aliceTimeline, carolTimeline]) {
+          final event = byId(timeline, during)!;
+          expect(
+            gruppechatExpiresAt(event),
+            event.originServerTs.add(const Duration(hours: 1)),
+            reason: '$what, for ${timeline.room.client.userID}',
+          );
+          expect(gruppechatIsGone(event), isFalse, reason: what);
+          expect(event.isVisibleInGui, isTrue, reason: what);
+        }
+      }
+
+      countsDown('while it is on');
+
+      // Changed, off and on again: it keeps its hour, as on the server
+      for (final (lifetime, what) in [
+        (const Duration(hours: 3), 'changed to three hours'),
+        (null, 'turned off'),
+        (const Duration(hours: 3), 'on again'),
+      ]) {
+        await set(lifetime);
+        countsDown(what);
+        stays(what);
       }
 
       // What is sent now gets the new lifetime

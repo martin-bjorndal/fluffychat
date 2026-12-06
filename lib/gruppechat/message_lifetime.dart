@@ -16,8 +16,11 @@ import 'package:matrix/matrix.dart';
 /// phone is on; the app counts down, and hides what is due before the
 /// server gets to it.
 ///
-/// The room state that holds it: `{"lifetime": <milliseconds>}`, or empty
-/// when it is off.
+/// The room state that holds it: `{"lifetime": <milliseconds>}`, without
+/// it when it is off. The server reads only that. The app also keeps
+/// `"earlier"`, the times before it was set when the chat had a lifetime,
+/// so every phone counts down what was sent then too (see
+/// [gruppechatSetMessageLifetime]).
 const gruppechatLifetimeType = 'im.gruppechat.message_lifetime';
 
 /// In the redaction the server removes an expired event with.
@@ -48,14 +51,69 @@ Duration? gruppechatMessageLifetime(Room room) =>
 bool gruppechatCanSetMessageLifetime(Room room) =>
     room.canChangeStateEvent(gruppechatLifetimeType);
 
-/// Gives what is sent in [room] from now on [lifetime], or none.
-Future<void> gruppechatSetMessageLifetime(Room room, Duration? lifetime) =>
-    room.client.setRoomStateWithKey(
-      room.id,
-      gruppechatLifetimeType,
-      '',
-      lifetime == null ? {} : {'lifetime': lifetime.inMilliseconds},
-    );
+/// A time the chat had a lifetime, before its setting now.
+typedef _Period = ({DateTime since, DateTime until, Duration lifetime});
+
+DateTime _time(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
+
+/// The times before [state] was set that the chat had a lifetime. The last
+/// one lasted until [state] was set.
+List<_Period> _periodsBefore(Event state) {
+  final earlier = state.content['earlier'];
+  if (earlier is! List) return [];
+  return [
+    for (final period in earlier)
+      if (period is Map &&
+          period['since'] is int &&
+          (period['until'] == null || period['until'] is int) &&
+          period['lifetime'] is int &&
+          (period['lifetime'] as int) > 0)
+        (
+          since: _time(period['since'] as int),
+          until: period['until'] == null
+              ? state.originServerTs
+              : _time(period['until'] as int),
+          lifetime: Duration(milliseconds: period['lifetime'] as int),
+        ),
+  ];
+}
+
+/// Gives what is sent in [room] from now on [lifetime], or none. What was
+/// sent while it had one keeps it: the server removes it then all the
+/// same, so the new setting lists those times under `"earlier"` for the
+/// app to count down. Times whose messages are all gone are left out.
+Future<void> gruppechatSetMessageLifetime(
+  Room room,
+  Duration? lifetime, {
+  DateTime? now,
+}) {
+  now ??= DateTime.now();
+  final state = room.getState(gruppechatLifetimeType);
+  final earlier = <Map<String, int>>[];
+  if (state is Event) {
+    for (final period in _periodsBefore(state)) {
+      if (period.until.add(period.lifetime).isAfter(now)) {
+        earlier.add({
+          'since': period.since.millisecondsSinceEpoch,
+          'until': period.until.millisecondsSinceEpoch,
+          'lifetime': period.lifetime.inMilliseconds,
+        });
+      }
+    }
+    // The one it has now lasts until this new setting
+    final current = _lifetimeIn(state.content);
+    if (current != null) {
+      earlier.add({
+        'since': state.originServerTs.millisecondsSinceEpoch,
+        'lifetime': current.inMilliseconds,
+      });
+    }
+  }
+  return room.client.setRoomStateWithKey(room.id, gruppechatLifetimeType, '', {
+    if (lifetime != null) 'lifetime': lifetime.inMilliseconds,
+    if (earlier.isNotEmpty) 'earlier': earlier,
+  });
+}
 
 /// When [event] disappears, or null when it stays: it was sent while its
 /// chat had a lifetime.
@@ -65,12 +123,20 @@ DateTime? gruppechatExpiresAt(Event event) {
   }
   final state = event.room.getState(gruppechatLifetimeType);
   if (state is! Event) return null;
-  // Changed after it was sent: the app can't tell what it was then, only
-  // the setting just before the change, not since when. So it shows no
-  // countdown and leaves hiding it to the server, which knows the lifetime
-  // each message got.
-  if (state.originServerTs.isAfter(event.originServerTs)) return null;
-  final lifetime = _lifetimeIn(state.content);
+  final sent = event.originServerTs;
+  Duration? lifetime;
+  if (!state.originServerTs.isAfter(sent)) {
+    lifetime = _lifetimeIn(state.content);
+  } else {
+    // Sent before the setting now: the lifetime it had then, if the chat
+    // had one. Without it in "earlier", as for a setting from an older
+    // app, the app shows no countdown and leaves it to the server.
+    for (final period in _periodsBefore(state)) {
+      if (!sent.isBefore(period.since) && sent.isBefore(period.until)) {
+        lifetime = period.lifetime;
+      }
+    }
+  }
   return lifetime == null ? null : event.originServerTs.add(lifetime);
 }
 
