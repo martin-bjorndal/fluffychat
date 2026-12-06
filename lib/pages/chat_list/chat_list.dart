@@ -11,6 +11,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/gruppechat/camera.dart';
 import 'package:fluffychat/gruppechat/chat_reading.dart';
+import 'package:fluffychat/gruppechat/device_warning.dart';
 import 'package:fluffychat/gruppechat/membership.dart';
 import 'package:fluffychat/gruppechat/update_check.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -956,14 +957,14 @@ class ChatListController extends State<ChatList>
       waitForFirstSync = true;
     });
 
-    if (client.userDeviceKeys[client.userID!]?.deviceKeys.values.any(
-          (device) => !device.verified && !device.blocked,
-        ) ??
-        false) {
-      late final ScaffoldFeatureController controller;
+    if (gruppechatHasUnverifiedDevice(client)) {
       final theme = Theme.of(context);
-      controller = ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      // Gruppechat: closes when a chat opens, so it never covers the
+      // message field (lib/gruppechat/device_warning.dart)
+      gruppechatShowDeviceWarning(
+        ScaffoldMessenger.of(context),
+        (onVisible) => SnackBar(
+          onVisible: onVisible,
           duration: const Duration(seconds: 15),
           showCloseIcon: true,
           backgroundColor: theme.colorScheme.errorContainer,
@@ -973,10 +974,7 @@ class ChatListController extends State<ChatList>
             style: TextStyle(color: theme.colorScheme.onErrorContainer),
           ),
           action: SnackBarAction(
-            onPressed: () {
-              controller.close();
-              router.go('/rooms/settings/devices');
-            },
+            onPressed: () => router.go('/rooms/settings/devices'),
             textColor: theme.colorScheme.onErrorContainer,
             label: L10n.of(context).settings,
           ),

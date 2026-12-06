@@ -20,6 +20,7 @@ import 'package:fluffychat/gruppechat/captions.dart';
 import 'package:fluffychat/gruppechat/chat_colors.dart';
 import 'package:fluffychat/gruppechat/chat_notifications.dart';
 import 'package:fluffychat/gruppechat/chat_reading.dart';
+import 'package:fluffychat/gruppechat/device_warning.dart';
 import 'package:fluffychat/gruppechat/effects.dart';
 import 'package:fluffychat/gruppechat/file_series.dart';
 import 'package:fluffychat/gruppechat/gif_picker.dart';
@@ -439,6 +440,9 @@ class ChatController extends State<ChatPageWithRoom>
     // Gruppechat: no screenshots of a chat that blocks them, nor of what
     // opens on top of it (lib/gruppechat/screenshot_block.dart)
     GruppechatSecureWindow.show(this, widget.room);
+    // Gruppechat: the device warning would cover the message field
+    // (lib/gruppechat/device_warning.dart)
+    gruppechatCloseDeviceWarning();
     inputFocus = FocusNode(onKeyEvent: _customEnterKeyHandling);
 
     scrollController.addListener(_updateScrollController);
