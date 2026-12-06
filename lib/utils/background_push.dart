@@ -12,6 +12,7 @@ import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:fcm_shared_isolate/fcm_shared_isolate.dart';
+import 'package:fluffychat/gruppechat/help_links.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/main.dart';
 import 'package:fluffychat/utils/notification_background_handler.dart';
@@ -328,7 +329,12 @@ class BackgroundPush {
       if (PlatformInfos.isAndroid) {
         onFcmError?.call(
           l10n!.noGoogleServicesWarning,
-          link: Uri.parse(AppConfig.enablePushTutorial),
+          // Gruppechat: no help page of our own yet
+          // (lib/gruppechat/help_links.dart)
+          link: switch (GruppechatHelpLinks.pushWithoutGoogle) {
+            final help? => Uri.parse(help),
+            null => null,
+          },
         );
         return;
       }

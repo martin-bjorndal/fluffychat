@@ -149,6 +149,8 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
                 obscureText: true,
                 decoration: InputDecoration(
                   hintText: L10n.of(context).passphraseOrKey,
+                  // Gruppechat: the whole hint, also on small phones
+                  hintMaxLines: 2,
                   prefixStyle: TextStyle(color: theme.colorScheme.primary),
                   suffixStyle: TextStyle(color: theme.colorScheme.primary),
                   border: const OutlineInputBorder(),

@@ -137,6 +137,8 @@ class RestoreBootstrapView extends StatelessWidget {
           onSubmitted: (_) => viewModel.unlock(context),
           decoration: InputDecoration(
             hintText: L10n.of(context).passphraseOrKey,
+            // Gruppechat: the whole hint, also on small phones
+            hintMaxLines: 2,
             prefixIcon: IconButton(
               icon: Icon(
                 viewModel.value.obscureText

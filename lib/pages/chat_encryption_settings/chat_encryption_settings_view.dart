@@ -3,7 +3,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/gruppechat/help_links.dart';
+import 'package:fluffychat/gruppechat/user_ids.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_encryption_settings/chat_encryption_settings.dart';
 import 'package:fluffychat/utils/beautify_string_extension.dart';
@@ -35,10 +36,13 @@ class ChatEncryptionSettingsView extends StatelessWidget {
           ),
           title: Text(L10n.of(context).encryption),
           actions: [
-            TextButton(
-              onPressed: () => launchUrlString(AppConfig.encryptionTutorial),
-              child: Text(L10n.of(context).help),
-            ),
+            // Gruppechat: no help page of our own yet
+            // (lib/gruppechat/help_links.dart)
+            if (GruppechatHelpLinks.encryption case final help?)
+              TextButton(
+                onPressed: () => launchUrlString(help),
+                child: Text(L10n.of(context).help),
+              ),
           ],
         ),
         body: MaxWidthBody(
@@ -130,7 +134,9 @@ class ChatEncryptionSettingsView extends StatelessWidget {
                                   mainAxisSize: .min,
                                   children: [
                                     Text(
-                                      user.id,
+                                      // Gruppechat: @name for our own server
+                                      // (lib/gruppechat/user_ids.dart)
+                                      room.client.displayUserId(user.id),
                                       maxLines: 1,
                                       overflow: .ellipsis,
                                       style: TextStyle(
