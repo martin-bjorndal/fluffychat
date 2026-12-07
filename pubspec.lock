@@ -1327,7 +1327,7 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "krille/refactor-device-keys-list-storing"
+      ref: "9fcf4d8742e99606de98925e7721ce749219405c"
       resolved-ref: "9fcf4d8742e99606de98925e7721ce749219405c"
       url: "https://github.com/famedly/matrix-dart-sdk.git"
     source: git

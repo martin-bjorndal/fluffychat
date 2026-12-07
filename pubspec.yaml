@@ -74,7 +74,7 @@ dependencies:
   matrix: #^11.0.0
     git:
       url: https://github.com/famedly/matrix-dart-sdk.git
-      ref: krille/refactor-device-keys-list-storing
+      ref: 9fcf4d8742e99606de98925e7721ce749219405c # the branch krille/refactor-device-keys-list-storing was deleted upstream
   media_kit_libs_linux: ^1.2.1
   media_kit_libs_windows_audio: ^1.0.9
   mime: ^2.1.0
