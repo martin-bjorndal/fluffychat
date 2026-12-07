@@ -11,6 +11,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/gruppechat/bubbles.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
+import 'package:fluffychat/gruppechat/web_hash.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/notification_background_handler.dart';
@@ -64,10 +65,10 @@ void main(List<String> args) => runZonedGuarded(() async {
 
   // Sanitize hash for OIDC:
   if (kIsWeb) {
-    final hash = web.window.location.hash;
-    if (hash.isNotEmpty && !hash.startsWith('/')) {
-      web.window.location.hash = hash.replaceFirst('#', '#?');
-    }
+    // Gruppechat: only a sign-in answer, so a reload stays in the chat
+    // (lib/gruppechat/web_hash.dart)
+    final hash = gruppechatStartHash(web.window.location.hash);
+    if (hash != null) web.window.location.hash = hash;
   }
 
   // Our background push shared isolate accesses flutter-internal things very early in the startup proccess

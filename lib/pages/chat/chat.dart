@@ -442,7 +442,7 @@ class ChatController extends State<ChatPageWithRoom>
     GruppechatSecureWindow.show(this, widget.room);
     // Gruppechat: the device warning would cover the message field
     // (lib/gruppechat/device_warning.dart)
-    gruppechatCloseDeviceWarning();
+    gruppechatChatOpened();
     inputFocus = FocusNode(onKeyEvent: _customEnterKeyHandling);
 
     scrollController.addListener(_updateScrollController);
@@ -759,6 +759,7 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   void dispose() {
+    gruppechatChatClosed();
     _lifetimeTimer?.cancel();
     GruppechatSecureWindow.hide(this);
     timeline?.cancelSubscriptions();
