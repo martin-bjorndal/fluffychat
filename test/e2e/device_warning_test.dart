@@ -4,8 +4,9 @@
 
 // The warning that one of your devices is not verified
 // (lib/gruppechat/device_warning.dart): the chat list shows it when you sign
-// in on another phone, and opening a chat closes it, so it never covers the
-// message field.
+// in on another phone, and it never covers the message field: opening a chat
+// closes it, and while a chat is open (after a reload in a chat in the web
+// app) it waits until you are back in the chat list.
 
 import 'dart:io';
 
@@ -18,8 +19,8 @@ import 'utils/test_server.dart';
 
 const _warningText = 'En av dine enheter er ikke verifisert';
 
-/// Stands in for the chat page, which closes the warning as it opens
-/// (ChatController.initState in lib/pages/chat/chat.dart).
+/// Stands in for the chat page, which tells the warning when it opens and
+/// closes (ChatController.initState and dispose in lib/pages/chat/chat.dart).
 class _OpenChat extends StatefulWidget {
   const _OpenChat();
 
@@ -31,7 +32,13 @@ class _OpenChatState extends State<_OpenChat> {
   @override
   void initState() {
     super.initState();
-    gruppechatCloseDeviceWarning();
+    gruppechatChatOpened();
+  }
+
+  @override
+  void dispose() {
+    gruppechatChatClosed();
+    super.dispose();
   }
 
   @override
@@ -133,6 +140,28 @@ void main() {
       expect(find.text(_warningText), findsNothing);
       // Long before its own 15 seconds are up
       await tester.pump(const Duration(seconds: 1));
+      expect(find.text(_warningText), findsNothing);
+    });
+
+    testWidgets('after a reload in a chat, the warning waits until dora is '
+        'back in the chat list', (tester) async {
+      // The web app starts in the chat, and the first sync comes after
+      final context = await chatList(tester);
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const _OpenChat()));
+      await tester.pumpAndSettle();
+      showWarning(context);
+      await tester.pumpAndSettle();
+      expect(find.text(_warningText), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+
+      Navigator.of(context).pop();
+      await tester.pumpAndSettle();
+      expect(find.text(_warningText), findsOneWidget);
+
+      gruppechatCloseDeviceWarning();
+      await tester.pumpAndSettle();
       expect(find.text(_warningText), findsNothing);
     });
 
