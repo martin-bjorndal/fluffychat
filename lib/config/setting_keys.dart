@@ -82,8 +82,12 @@ enum AppSettings<T> {
   // the link that would open it.
   website<String>('chat.fluffy.website_url', ''),
   logoUrl<String>('chat.fluffy.logo_url', ''),
-  privacyPolicy<String>('chat.fluffy.privacy_policy_url', ''),
-  tos<String>('chat.fluffy.tos_url', ''),
+  // Hanne Chat: served from deploy/legal by the server's Caddy
+  privacyPolicy<String>(
+    'chat.fluffy.privacy_policy_url',
+    'https://chat.xn--c-5ga.no/personvern',
+  ),
+  tos<String>('chat.fluffy.tos_url', 'https://chat.xn--c-5ga.no/vilkar'),
   sendTimelineEventTimeout<int>('chat.fluffy.send_timeline_event_timeout', 15),
   webNotificationSound<bool>('chat.fluffy.web_notification_sound', true),
   chatFilter<String>('chat.fluffy.chat_filter', 'allChats'),

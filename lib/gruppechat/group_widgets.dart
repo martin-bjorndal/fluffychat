@@ -545,7 +545,22 @@ Future<void> showGroupBackgroundMenu({
             set(const GroupBackground(kind: GroupBackgroundKind.none)),
       );
     case _BackgroundAction.clear:
-      await showFutureLoadingDialog(context: context, future: () => set(null));
+      final removed = await showFutureLoadingDialog(
+        context: context,
+        future: () => set(null),
+      );
+      if (removed.isError || !context.mounted) return;
+      // Easy to tap by mistake, and an uploaded picture is hard to find
+      // again, so it can be undone for a while
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.gruppechatBackgroundRemoved),
+          action: SnackBarAction(
+            label: l10n.undo,
+            onPressed: () => set(current),
+          ),
+        ),
+      );
     case _BackgroundAction.toggleVisibility:
       await showFutureLoadingDialog(
         context: context,
@@ -566,7 +581,7 @@ Future<bool> _showIfLockedForMe(
     return false;
   }
   final l10n = L10n.of(context);
-  await showOkCancelAlertDialog(
+  await showOkAlertDialog(
     context: context,
     title: l10n.gruppechatNicknameLocked,
     message: l10n.gruppechatNicknameLockedDescription(user.calcDisplayname()),
@@ -699,7 +714,8 @@ Future<void> toggleOwnNicknameLock({
   );
 }
 
-/// Adds or removes one of the group's roles for [userId].
+/// Lets someone pick which of the group's roles [userId] has, several at
+/// once, and saves them together.
 Future<void> showMemberRolesMenu({
   required BuildContext context,
   required GruppechatGroup group,
@@ -709,7 +725,7 @@ Future<void> showMemberRolesMenu({
   final state = group.state;
   final roles = state.roles;
   if (roles.isEmpty) {
-    await showOkCancelAlertDialog(
+    await showOkAlertDialog(
       context: context,
       title: l10n.gruppechatNoRolesYet,
       message: l10n.gruppechatCreateRolesFirst,
@@ -717,29 +733,72 @@ Future<void> showMemberRolesMenu({
     return;
   }
   final assigned = state.roleIdsOf(userId);
-  final roleId = await showModalActionPopup<String>(
+  final updated = await showMemberRolesDialog(
     context: context,
-    title: l10n.gruppechatRoles,
-    message: l10n.gruppechatTapRoleToToggle,
-    cancelLabel: l10n.cancel,
-    actions: [
-      for (final role in roles)
-        AdaptiveModalAction(
-          label: '@${role.id} · ${role.name}',
-          value: role.id,
-          icon: Icon(
-            assigned.contains(role.id)
-                ? Icons.check_circle_outlined
-                : Icons.circle_outlined,
-          ),
-        ),
-    ],
+    roles: [for (final role in roles) (id: role.id, name: role.name)],
+    assigned: assigned,
   );
-  if (roleId == null || !context.mounted) return;
-  final updated = {...assigned};
-  if (!updated.remove(roleId)) updated.add(roleId);
+  if (updated == null || !context.mounted) return;
+  if (updated.length == assigned.length && updated.containsAll(assigned)) {
+    return;
+  }
   await showFutureLoadingDialog(
     context: context,
     future: () => group.setMemberRoles(userId, updated),
+  );
+}
+
+/// A dialog with a checkbox per role, starting from [assigned]. Returns the
+/// chosen roles on "Save", or null when cancelled.
+Future<Set<String>?> showMemberRolesDialog({
+  required BuildContext context,
+  required List<({String id, String name})> roles,
+  required Iterable<String> assigned,
+}) {
+  final chosen = {...assigned};
+  return showDialog<Set<String>>(
+    context: context,
+    builder: (context) {
+      final l10n = L10n.of(context);
+      return StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l10n.gruppechatRoles),
+          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final role in roles)
+                    CheckboxListTile(
+                      value: chosen.contains(role.id),
+                      title: Text('@${role.id}'),
+                      subtitle: Text(role.name),
+                      onChanged: (value) => setState(() {
+                        if (value ?? false) {
+                          chosen.add(role.id);
+                        } else {
+                          chosen.remove(role.id);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop({...chosen}),
+              child: Text(l10n.save),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }

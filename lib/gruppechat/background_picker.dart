@@ -181,18 +181,34 @@ class _BackgroundColorsDialogState extends State<_BackgroundColorsDialog> {
                 runSpacing: 8,
                 children: [
                   for (final (name, preset) in groupBackgroundPresets)
-                    Tooltip(
-                      message: groupBackgroundPresetLabel(l10n, name),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () => setState(() => _background = preset),
-                        child: _Preview(
-                          background: preset,
-                          width: 48,
-                          height: 48,
-                          selected: equals.equals(preset.toContent(), content),
-                        ),
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final selected = equals.equals(
+                          preset.toContent(),
+                          content,
+                        );
+                        final label = groupBackgroundPresetLabel(l10n, name);
+                        // Named by the tooltip; the InkWell brings the tap
+                        // and keyboard focus
+                        return Semantics(
+                          container: true,
+                          button: true,
+                          selected: selected,
+                          child: Tooltip(
+                            message: label,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => setState(() => _background = preset),
+                              child: _Preview(
+                                background: preset,
+                                width: 48,
+                                height: 48,
+                                selected: selected,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                 ],
               ),
@@ -247,11 +263,10 @@ class _BackgroundColorsDialogState extends State<_BackgroundColorsDialog> {
                 Text(colorLabels[i], style: theme.textTheme.labelLarge),
                 const SizedBox(height: 4),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
                   children: [
-                    for (final color in groupBackgroundPalette)
+                    for (final (n, color) in groupBackgroundPalette.indexed)
                       GroupColorSwatch(
+                        label: l10n.gruppechatColorNumber(n + 1),
                         color: Color(color),
                         selected: background.colors[i] == color,
                         onTap: () => setState(
@@ -328,32 +343,54 @@ class _Preview extends StatelessWidget {
   }
 }
 
-/// A round colour to pick, outlined when [selected].
+/// A round colour to pick, outlined when [selected]. The circle is 32 px,
+/// the tap area around it 44 px, so neighbouring swatches need no spacing.
 class GroupColorSwatch extends StatelessWidget {
   final Color color;
   final bool selected;
   final VoidCallback? onTap;
 
+  /// What a screen reader says; the colour's hex code when not given.
+  final String? label;
+
   const GroupColorSwatch({
     required this.color,
     required this.selected,
     required this.onTap,
+    this.label,
     super.key,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      customBorder: const CircleBorder(),
-      onTap: onTap,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: _selectionBorder(theme, selected),
+    final hex = (color.toARGB32() & 0xFFFFFF)
+        .toRadixString(16)
+        .padLeft(6, '0')
+        .toUpperCase();
+    // The InkWell inside brings the tap and keyboard focus to this node
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: label ?? '#$hex',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: _selectionBorder(theme, selected),
+              ),
+            ),
+          ),
         ),
       ),
     );

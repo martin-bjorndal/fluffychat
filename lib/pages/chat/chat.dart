@@ -12,10 +12,10 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/bot_commands.dart';
 import 'package:fluffychat/gruppechat/bubbles.dart';
 import 'package:fluffychat/gruppechat/camera.dart';
-import 'package:fluffychat/gruppechat/history.dart';
 import 'package:fluffychat/gruppechat/captions.dart';
 import 'package:fluffychat/gruppechat/chat_colors.dart';
 import 'package:fluffychat/gruppechat/chat_notifications.dart';
@@ -26,6 +26,7 @@ import 'package:fluffychat/gruppechat/file_series.dart';
 import 'package:fluffychat/gruppechat/gif_picker.dart';
 import 'package:fluffychat/gruppechat/gifs.dart';
 import 'package:fluffychat/gruppechat/giphy.dart';
+import 'package:fluffychat/gruppechat/history.dart';
 import 'package:fluffychat/gruppechat/matrix_group.dart';
 import 'package:fluffychat/gruppechat/membership.dart';
 import 'package:fluffychat/gruppechat/message_lifetime.dart';
@@ -604,6 +605,8 @@ class ChatController extends State<ChatPageWithRoom>
   final _playedEffects = <String>{};
   final _soundedEvents = <String>{};
 
+  late final _announcer = GruppechatMessageAnnouncer.forView(context);
+
   /// The message whose effect or floating emoji plays now, and what plays.
   (String, GruppechatPlay)? playingEffect;
 
@@ -655,6 +658,14 @@ class ChatController extends State<ChatPageWithRoom>
         _soundedEvents.add(firstEvent.eventId) &&
         gruppechatPlaysReceivedSound(firstEvent, _openedAt)) {
       GruppechatSounds.received();
+    }
+    // Gruppechat: screen readers hear new messages from others
+    // (lib/gruppechat/accessibility.dart)
+    if (firstEvent != null &&
+        mounted &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        gruppechatAnnouncesMessage(firstEvent, _openedAt)) {
+      gruppechatAnnounceNewMessage(_announcer, firstEvent, L10n.of(context));
     }
     final eventId = firstEvent?.transactionId ?? firstEvent?.eventId;
     animateInEventId = eventId;

@@ -6,6 +6,7 @@
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/bot_commands.dart';
 import 'package:fluffychat/gruppechat/matrix_group.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -442,7 +443,11 @@ class InputBar extends StatelessWidget {
       optionsBuilder: getSuggestions,
       fieldViewBuilder: (context, controller, focusNode, _) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(AppSettings.fontSizeFactor.value),
+          // Gruppechat: on top of the phone's text size
+          textScaler: gruppechatChatTextScaler(
+            context,
+            AppSettings.fontSizeFactor.value,
+          ),
         ),
         child: TextField(
           controller: controller,

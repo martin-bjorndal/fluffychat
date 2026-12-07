@@ -2,6 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 
 /// The sign-up step where people prove they were invited (a Synapse
@@ -22,6 +25,9 @@ enum SignUpProblem {
   weakPassword,
   signUpDisabled,
   unsupported,
+
+  /// The server couldn't be reached (offline, timeout, TLS trouble).
+  noConnection,
   other,
 }
 
@@ -143,6 +149,33 @@ SignUpProblem signUpProblemFor(String errcode) => switch (errcode) {
   final code when code.startsWith('M_PASSWORD_') => SignUpProblem.weakPassword,
   'M_FORBIDDEN' => SignUpProblem.signUpDisabled,
   _ => SignUpProblem.other,
+};
+
+/// Sorts any error from [signUpWithInviteCode] into a [SignUpProblem], so the
+/// form never shows a raw exception. Unknown errors become
+/// [SignUpProblem.other]; the caller logs the original.
+SignUpProblem signUpProblemForError(Object error) {
+  if (error is SignUpException) return error.problem;
+  if (error is MatrixException) return signUpProblemFor(error.errcode);
+  if (error is TimeoutException || error is http.ClientException) {
+    return SignUpProblem.noConnection;
+  }
+  // dart:io isn't available on web, so match the I/O errors by name.
+  final type = error.runtimeType.toString();
+  if (type.contains('SocketException') ||
+      type.contains('HandshakeException') ||
+      type.contains('HttpException')) {
+    return SignUpProblem.noConnection;
+  }
+  return SignUpProblem.other;
+}
+
+/// The server's own message for [error], when it is one we can show as is.
+String? signUpServerMessage(Object error) => switch (error) {
+  SignUpException(:final serverMessage) => serverMessage,
+  MatrixException(:final errorMessage) when errorMessage.isNotEmpty =>
+    errorMessage,
+  _ => null,
 };
 
 /// Creates an account with an invite code and logs [client] into it.

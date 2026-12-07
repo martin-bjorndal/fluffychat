@@ -949,6 +949,8 @@
         "type": "String",
         "placeholders": {}
     },
+    "gruppechatTerms": "Vilkår for bruk",
+    "@gruppechatTerms": {},
     "privacy": "Personvern",
     "@privacy": {
         "type": "String",
@@ -2919,6 +2921,38 @@
         "type": "String",
         "placeholders": {}
     },
+    "gruppechatConfirmAdult": "Jeg er 18 år eller eldre",
+    "@gruppechatConfirmAdult": {},
+    "gruppechatMustBeAdult": "Du må være 18 år eller eldre for å opprette en konto.",
+    "@gruppechatMustBeAdult": {},
+    "gruppechatShowPassword": "Vis passord",
+    "@gruppechatShowPassword": {},
+    "gruppechatHidePassword": "Skjul passord",
+    "@gruppechatHidePassword": {},
+    "gruppechatReadByNames": "Lest av {names}",
+    "@gruppechatReadByNames": {
+        "type": "String",
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatColorNumber": "Farge {number}",
+    "@gruppechatColorNumber": {
+        "type": "String",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "gruppechatBackgroundRemoved": "Bakgrunnen er fjernet",
+    "@gruppechatBackgroundRemoved": {},
+    "gruppechatHideUnansweredPolls": "Skjul de ubesvarte avstemningene i denne chatten",
+    "@gruppechatHideUnansweredPolls": {},
+    "gruppechatDeleteForEveryone": "Slett for alle",
+    "@gruppechatDeleteForEveryone": {},
     "gruppechatCreateRolesFirst": "Opprett roller fra detaljsiden til gruppen først.",
     "@gruppechatCreateRolesFirst": {
         "type": "String",
@@ -3915,5 +3949,40 @@
         }
     },
     "gruppechatCheckDevices": "Sjekk",
-    "@gruppechatCheckDevices": {}
+    "@gruppechatCheckDevices": {},
+    "gruppechatYouSender": "Du",
+    "@gruppechatYouSender": {},
+    "gruppechatImageFrom": "Bilde fra {sender}",
+    "@gruppechatImageFrom": {
+        "type": "String",
+        "placeholders": {"sender": {"type": "String"}}
+    },
+    "gruppechatGifFrom": "GIF fra {sender}",
+    "@gruppechatGifFrom": {
+        "type": "String",
+        "placeholders": {"sender": {"type": "String"}}
+    },
+    "gruppechatScrollDown": "Gå til de nyeste meldingene",
+    "@gruppechatScrollDown": {},
+    "gruppechatMessageTo": "Melding til {name}",
+    "@gruppechatMessageTo": {
+        "type": "String",
+        "placeholders": {"name": {"type": "String"}}
+    },
+    "gruppechatAttachMore": "Vedlegg og mer",
+    "@gruppechatAttachMore": {},
+    "gruppechatShowKeyboard": "Vis tastatur",
+    "@gruppechatShowKeyboard": {},
+    "gruppechatReactionCount": "{reaction}, {count}",
+    "@gruppechatReactionCount": {
+        "type": "String",
+        "placeholders": {"reaction": {"type": "String"}, "count": {"type": "int"}}
+    },
+    "gruppechatReactionYouReacted": "{reaction}, {count}, du har reagert",
+    "@gruppechatReactionYouReacted": {
+        "type": "String",
+        "placeholders": {"reaction": {"type": "String"}, "count": {"type": "int"}}
+    },
+    "gruppechatWhoReacted": "Se hvem som reagerte",
+    "@gruppechatWhoReacted": {}
 }

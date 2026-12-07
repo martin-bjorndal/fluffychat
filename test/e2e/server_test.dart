@@ -4,14 +4,15 @@
 
 // What the app gets from our server besides chats, through Caddy and the
 // server's Caddyfile: GIF search, the update banner's version.json, the
-// server info in settings, the call service, and the paths that must stay
-// closed.
+// server info in settings, the call service, the privacy policy and terms,
+// and the paths that must stay closed.
 
 @Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:convert';
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/giphy.dart';
 import 'package:fluffychat/gruppechat/server_info.dart';
 import 'package:fluffychat/gruppechat/update_check.dart';
@@ -145,6 +146,26 @@ void main() {
       );
       expect(response.statusCode, 200);
       expect(jsonDecode(response.body), {'sub': alice.userID});
+    });
+
+    test('the privacy policy and terms the app links to are there', () async {
+      final http = testServer.httpClient();
+      for (final (setting, heading) in [
+        (AppSettings.privacyPolicy, 'Personvernerklæring for Hanne Chat'),
+        (AppSettings.tos, 'Vilkår for bruk av Hanne Chat'),
+      ]) {
+        // The app links to the real server; the same path here
+        final link = Uri.parse(setting.defaultValue);
+        expect(link.host, 'chat.xn--c-5ga.no');
+        final response = await http.get(
+          testServer.homeserver.resolve(link.path),
+        );
+        expect(response.statusCode, 200, reason: link.path);
+        expect(response.headers['content-type'], startsWith('text/html'));
+        expect(utf8.decode(response.bodyBytes), contains(heading));
+      }
+      final style = await http.get(testServer.homeserver.resolve('/legal.css'));
+      expect(style.statusCode, 200);
     });
 
     test('federation and the admin API stay closed', () async {

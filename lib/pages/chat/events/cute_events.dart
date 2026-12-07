@@ -56,6 +56,11 @@ class _CuteContentState extends State<CuteContent> {
     _isOverlayShown = true;
     await Future.delayed(const Duration(milliseconds: 50));
     if (!mounted) return;
+    // Gruppechat: no falling emojis for people who turned animations off
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _isOverlayShown = false;
+      return;
+    }
 
     OverlayEntry? overlay;
     overlay = OverlayEntry(

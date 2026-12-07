@@ -1349,6 +1349,8 @@
         "type": "String",
         "placeholders": {}
     },
+    "gruppechatTerms": "Terms of use",
+    "@gruppechatTerms": {},
     "privacy": "Privacy",
     "@privacy": {
         "type": "String",
@@ -2891,6 +2893,38 @@
         "type": "String",
         "placeholders": {}
     },
+    "gruppechatConfirmAdult": "I am 18 or older",
+    "@gruppechatConfirmAdult": {},
+    "gruppechatMustBeAdult": "You must be 18 or older to create an account.",
+    "@gruppechatMustBeAdult": {},
+    "gruppechatShowPassword": "Show password",
+    "@gruppechatShowPassword": {},
+    "gruppechatHidePassword": "Hide password",
+    "@gruppechatHidePassword": {},
+    "gruppechatReadByNames": "Read by {names}",
+    "@gruppechatReadByNames": {
+        "type": "String",
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatColorNumber": "Colour {number}",
+    "@gruppechatColorNumber": {
+        "type": "String",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "gruppechatBackgroundRemoved": "Background removed",
+    "@gruppechatBackgroundRemoved": {},
+    "gruppechatHideUnansweredPolls": "Hide the unanswered polls in this chat",
+    "@gruppechatHideUnansweredPolls": {},
+    "gruppechatDeleteForEveryone": "Delete for everyone",
+    "@gruppechatDeleteForEveryone": {},
     "gruppechatCreateRolesFirst": "Create roles from the details page of the group first.",
     "@gruppechatCreateRolesFirst": {
         "type": "String",
@@ -3887,5 +3921,40 @@
         }
     },
     "gruppechatCheckDevices": "Check",
-    "@gruppechatCheckDevices": {}
+    "@gruppechatCheckDevices": {},
+    "gruppechatYouSender": "You",
+    "@gruppechatYouSender": {},
+    "gruppechatImageFrom": "Picture from {sender}",
+    "@gruppechatImageFrom": {
+        "type": "String",
+        "placeholders": {"sender": {"type": "String"}}
+    },
+    "gruppechatGifFrom": "GIF from {sender}",
+    "@gruppechatGifFrom": {
+        "type": "String",
+        "placeholders": {"sender": {"type": "String"}}
+    },
+    "gruppechatScrollDown": "Go to the newest messages",
+    "@gruppechatScrollDown": {},
+    "gruppechatMessageTo": "Message to {name}",
+    "@gruppechatMessageTo": {
+        "type": "String",
+        "placeholders": {"name": {"type": "String"}}
+    },
+    "gruppechatAttachMore": "Attachments and more",
+    "@gruppechatAttachMore": {},
+    "gruppechatShowKeyboard": "Show keyboard",
+    "@gruppechatShowKeyboard": {},
+    "gruppechatReactionCount": "{reaction}, {count}",
+    "@gruppechatReactionCount": {
+        "type": "String",
+        "placeholders": {"reaction": {"type": "String"}, "count": {"type": "int"}}
+    },
+    "gruppechatReactionYouReacted": "{reaction}, {count}, you have reacted",
+    "@gruppechatReactionYouReacted": {
+        "type": "String",
+        "placeholders": {"reaction": {"type": "String"}, "count": {"type": "int"}}
+    },
+    "gruppechatWhoReacted": "See who reacted",
+    "@gruppechatWhoReacted": {}
 }

@@ -139,33 +139,55 @@ class GruppechatReadByRow extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerRight,
           // Tapping the faces lists everyone who has read the message
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => showGruppechatReaders(
-              context: context,
-              controller: scope!.controller,
-              event: event,
-              positions: scope.positions,
+          child: Semantics(
+            button: true,
+            label: L10n.of(context).gruppechatReadByNames(
+              readerIds
+                  .map(
+                    (id) => room
+                        .unsafeGetUserFromMemoryOrFallback(id)
+                        .groupDisplayname(),
+                  )
+                  .join(', '),
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  for (final reader in readers)
-                    Tooltip(
-                      message: reader.groupDisplayname(),
-                      // The same avatar as next to their messages: letter
-                      // and colour from the group nickname
-                      child: Avatar(
-                        mxContent: reader.groupAvatarUrl,
-                        name: reader.groupDisplayname(),
-                        size: 16,
-                      ),
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => showGruppechatReaders(
+                context: context,
+                controller: scope!.controller,
+                event: event,
+                positions: scope.positions,
+              ),
+              child: ConstrainedBox(
+                // A finger-sized target, though the faces are small
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                    child: Wrap(
+                      spacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        for (final reader in readers)
+                          Tooltip(
+                            message: reader.groupDisplayname(),
+                            // The same avatar as next to their messages: letter
+                            // and colour from the group nickname
+                            child: Avatar(
+                              mxContent: reader.groupAvatarUrl,
+                              name: reader.groupDisplayname(),
+                              size: 16,
+                            ),
+                          ),
+                        if (readerIds.length > _maxAvatars)
+                          _MoreReaders(count: readerIds.length - _maxAvatars),
+                      ],
                     ),
-                  if (readerIds.length > _maxAvatars)
-                    _MoreReaders(count: readerIds.length - _maxAvatars),
-                ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -181,17 +203,31 @@ class _MoreReaders extends StatelessWidget {
   const _MoreReaders({required this.count});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 16,
-    height: 16,
-    child: Material(
-      color: Theme.of(context).colorScheme.surface,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Grows with the number and the text size instead of clipping it
+    return Material(
+      color: theme.colorScheme.surface,
       borderRadius: BorderRadius.circular(32),
-      child: Center(
-        child: Text('+$count', style: const TextStyle(fontSize: 9)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              '+$count',
+              style: TextStyle(
+                fontSize: 11,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Lists everyone who has read [event] by their full names, as Messenger

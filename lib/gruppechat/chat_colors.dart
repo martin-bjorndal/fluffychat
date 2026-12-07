@@ -228,8 +228,6 @@ Future<(int?,)?> showColorChoiceDialog(
           Text(description),
           const SizedBox(height: 16),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
             children: [
               for (final color in chatColorChoices)
                 GroupColorSwatch(

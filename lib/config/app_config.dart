@@ -33,8 +33,9 @@ abstract class AppConfig {
   static const String appOpenUrlScheme = 'im.fluffychat';
   static const String appSsoUrlScheme = 'im.fluffychat.auth';
 
+  // Hanne Chat: our fork's source, as the AGPL asks of a modified version
   static const String sourceCodeUrl =
-      'https://github.com/krille-chan/fluffychat';
+      'https://github.com/martin-bjorndal/fluffychat/tree/gruppechat';
 
   static const Set<String> defaultReactions = {'👍', '❤️', '😂', '😮', '😢'};
 

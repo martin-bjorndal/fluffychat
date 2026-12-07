@@ -209,6 +209,13 @@ class SettingsView extends StatelessWidget {
                 title: Text(L10n.of(context).privacy),
                 onTap: () => launchUrlString(AppSettings.privacyPolicy.value),
               ),
+            // Hanne Chat: the terms of use beside the privacy policy
+            if (AppSettings.tos.value.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.gavel_outlined),
+                title: Text(L10n.of(context).gruppechatTerms),
+                onTap: () => launchUrlString(AppSettings.tos.value),
+              ),
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
               title: Text(L10n.of(context).about),
