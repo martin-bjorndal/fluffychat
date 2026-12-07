@@ -273,7 +273,7 @@ class _GruppechatTimeLeftState extends State<GruppechatTimeLeft> {
   Widget build(BuildContext context) {
     final style = TextStyle(
       color: widget.color,
-      fontSize: 11,
+      fontSize: 12,
       shadows: widget.shadows,
     );
     return Row(
@@ -282,7 +282,7 @@ class _GruppechatTimeLeftState extends State<GruppechatTimeLeft> {
         Text(' ', style: style),
         Icon(
           Icons.timer_outlined,
-          size: 11,
+          size: 12,
           color: widget.color,
           shadows: widget.shadows,
         ),

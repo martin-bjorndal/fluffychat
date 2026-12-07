@@ -5,11 +5,14 @@
 
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/matrix_group.dart';
+import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -123,30 +126,61 @@ class _Reaction extends StatelessWidget {
       }
       content = Text(renderKey.toString(), style: TextStyle(fontSize: 14));
     }
-    return Badge(
-      isLabelVisible: count > 1,
-      label: Text(count.toString()),
-      textStyle: TextStyle(fontSize: 10),
-      textColor: theme.colorScheme.onPrimary,
-      backgroundColor: theme.colorScheme.primary.withAlpha(200),
-      child: InkWell(
-        onTap: () => onTap != null ? onTap!() : null,
-        onLongPress: () => onLongPress != null ? onLongPress!() : null,
-        borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.secondaryContainer,
-            border: Border.all(
-              color: reacted == true
-                  ? theme.colorScheme.secondary
-                  : theme.colorScheme.secondaryContainer,
-              width: 1,
+    // Gruppechat: a named toggle for screen readers, a way to see who reacted
+    // from the keyboard (the menu key, Shift+F10 or a right click), and an
+    // opaque badge so the count keeps 4.5:1 (lib/gruppechat/accessibility.dart)
+    final l10n = L10n.of(context);
+    void showReactors() => onLongPress?.call();
+    return Semantics(
+      container: true,
+      button: true,
+      toggled: reacted == true,
+      label: gruppechatReactionLabel(
+        l10n: l10n,
+        reaction: reactionKey,
+        count: count,
+        reacted: reacted == true,
+      ),
+      onTap: onTap,
+      onLongPress: onLongPress == null ? null : showReactors,
+      onLongPressHint: l10n.gruppechatWhoReacted,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.contextMenu): showReactors,
+          const SingleActivator(LogicalKeyboardKey.f10, shift: true):
+              showReactors,
+        },
+        child: ExcludeSemantics(
+          child: Badge(
+            isLabelVisible: count > 1,
+            label: Text(count.toString()),
+            textStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+            textColor: theme.colorScheme.onPrimary,
+            backgroundColor: theme.colorScheme.primary,
+            child: InkWell(
+              onTap: () => onTap != null ? onTap!() : null,
+              onLongPress: showReactors,
+              onSecondaryTap: showReactors,
+              borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  border: Border.all(
+                    color: reacted == true
+                        ? theme.colorScheme.secondary
+                        : theme.colorScheme.secondaryContainer,
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(
+                    AppConfig.borderRadius / 2,
+                  ),
+                ),
+                height: 24,
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: content,
+              ),
             ),
-            borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
           ),
-          height: 24,
-          padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: content,
         ),
       ),
     );

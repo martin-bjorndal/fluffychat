@@ -334,7 +334,7 @@ class _GruppechatDeleteRoomTileState extends State<GruppechatDeleteRoomTile> {
       message: room.isSpace
           ? l10n.gruppechatDeleteGroupDescription
           : l10n.gruppechatDeleteChatDescription,
-      okLabel: l10n.delete,
+      okLabel: l10n.gruppechatDeleteForEveryone,
       cancelLabel: l10n.cancel,
       isDestructive: true,
     );

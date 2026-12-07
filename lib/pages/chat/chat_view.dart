@@ -320,6 +320,7 @@ class ChatView extends StatelessWidget {
                         controller.supportLiveKitCalls)
                       IconButton(
                         icon: Icon(Icons.call_outlined),
+                        tooltip: L10n.of(context).startCall,
                         onPressed: controller.startOrJoinVideoCall,
                       ),
                     // Gruppechat: list of all threads in the chat
@@ -364,27 +365,34 @@ class ChatView extends StatelessWidget {
                         ),
                       if (scrollUpBannerEventId != null &&
                           activeThreadId == null)
-                        ChatAppBarListTile(
-                          leading: IconButton(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            icon: const Icon(Icons.close),
-                            tooltip: L10n.of(context).close,
-                            onPressed: () {
-                              controller.discardScrollUpBannerEventId();
-                              controller.setReadMarker();
-                            },
-                          ),
-                          title: controller.newMessageCount > 0
-                              ? L10n.of(context).gruppechatNewMessageCount(
-                                  controller.newMessageCount,
-                                )
-                              : L10n.of(context).jumpToLastReadMessage,
-                          trailing: TextButton(
-                            onPressed: () {
-                              controller.scrollToEventId(scrollUpBannerEventId);
-                              controller.discardScrollUpBannerEventId();
-                            },
-                            child: Text(L10n.of(context).jump),
+                        // Gruppechat: screen readers hear the count change
+                        Semantics(
+                          liveRegion: true,
+                          container: true,
+                          child: ChatAppBarListTile(
+                            leading: IconButton(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              icon: const Icon(Icons.close),
+                              tooltip: L10n.of(context).close,
+                              onPressed: () {
+                                controller.discardScrollUpBannerEventId();
+                                controller.setReadMarker();
+                              },
+                            ),
+                            title: controller.newMessageCount > 0
+                                ? L10n.of(context).gruppechatNewMessageCount(
+                                    controller.newMessageCount,
+                                  )
+                                : L10n.of(context).jumpToLastReadMessage,
+                            trailing: TextButton(
+                              onPressed: () {
+                                controller.scrollToEventId(
+                                  scrollUpBannerEventId,
+                                );
+                                controller.discardScrollUpBannerEventId();
+                              },
+                              child: Text(L10n.of(context).jump),
+                            ),
                           ),
                         ),
                     ],
@@ -399,6 +407,7 @@ class ChatView extends StatelessWidget {
                         bottom: theme.appBarTheme.toolbarHeight ?? 56,
                       ),
                       child: FloatingActionButton(
+                        tooltip: L10n.of(context).gruppechatScrollDown,
                         onPressed: controller.scrollDown,
                         heroTag: null,
                         mini: true,

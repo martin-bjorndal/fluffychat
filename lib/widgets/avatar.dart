@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/avatar_letters.dart';
 import 'package:fluffychat/gruppechat/avatar_ring.dart';
 import 'package:fluffychat/utils/string_color.dart';
@@ -172,9 +173,12 @@ class Avatar extends StatelessWidget {
       ],
     );
     if (onTap == null) return container;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(onTap: onTap, child: container),
+    // Gruppechat: reachable with the keyboard and named for screen readers
+    // (lib/gruppechat/accessibility.dart)
+    return GruppechatTappableCircle(
+      onTap: onTap!,
+      label: name,
+      child: container,
     );
   }
 }

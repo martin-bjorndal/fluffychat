@@ -26,9 +26,11 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _inviteCodeController = TextEditingController();
-  String? _usernameError, _passwordError, _inviteCodeError, _error;
+  final _errorKey = GlobalKey();
+  String? _usernameError, _passwordError, _inviteCodeError, _ageError, _error;
   bool _loading = false;
   bool _showPassword = false;
+  bool _isAdult = false;
 
   @override
   void dispose() {
@@ -51,11 +53,13 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
       _inviteCodeError = inviteCode.isEmpty
           ? l10n.gruppechatEnterInviteCode
           : null;
+      _ageError = _isAdult ? null : l10n.gruppechatMustBeAdult;
       _error = null;
     });
     if (_usernameError != null ||
         _passwordError != null ||
-        _inviteCodeError != null) {
+        _inviteCodeError != null ||
+        _ageError != null) {
       return;
     }
 
@@ -70,10 +74,12 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
       );
       if (mounted) context.go('/backup');
       return;
-    } on SignUpException catch (e) {
+    } catch (e, s) {
+      if (e is! SignUpException) Logs().w('Sign-up failed', e, s);
       if (!mounted) return;
+      final serverMessage = signUpServerMessage(e);
       setState(() {
-        switch (e.problem) {
+        switch (signUpProblemForError(e)) {
           case SignUpProblem.missingInviteCode:
             _inviteCodeError = l10n.gruppechatEnterInviteCode;
           case SignUpProblem.invalidInviteCode:
@@ -83,21 +89,34 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
           case SignUpProblem.invalidUsername:
             _usernameError = l10n.gruppechatInvalidUsername;
           case SignUpProblem.weakPassword:
-            _passwordError =
-                e.serverMessage ?? l10n.pleaseChooseAStrongPassword;
+            _passwordError = serverMessage ?? l10n.pleaseChooseAStrongPassword;
           case SignUpProblem.signUpDisabled:
             _error = l10n.gruppechatSignUpDisabled;
           case SignUpProblem.unsupported:
             _error = l10n.gruppechatSignUpUnsupported;
+          case SignUpProblem.noConnection:
+            _error = l10n.noConnectionToTheServer;
           case SignUpProblem.other:
-            _error = e.serverMessage ?? l10n.oopsSomethingWentWrong;
+            _error = serverMessage ?? l10n.oopsSomethingWentWrong;
         }
       });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.toString());
+      if (_error != null) _showError();
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// Scrolls the general error into view once it is on screen; on a small
+  /// phone with the keyboard up it would otherwise be hidden.
+  void _showError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final errorContext = _errorKey.currentContext;
+      if (errorContext == null || !errorContext.mounted) return;
+      Scrollable.ensureVisible(
+        errorContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 200),
+      );
+    });
   }
 
   @override
@@ -177,6 +196,9 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
                   errorText: _passwordError,
                   labelText: L10n.of(context).password,
                   suffixIcon: IconButton(
+                    tooltip: _showPassword
+                        ? L10n.of(context).gruppechatHidePassword
+                        : L10n.of(context).gruppechatShowPassword,
                     onPressed: () =>
                         setState(() => _showPassword = !_showPassword),
                     icon: Icon(
@@ -194,6 +216,11 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
               child: TextField(
                 readOnly: _loading,
                 autocorrect: false,
+                enableSuggestions: false,
+                textCapitalization: TextCapitalization.none,
+                autofillHints: _loading
+                    ? null
+                    : const [AutofillHints.oneTimeCode],
                 controller: _inviteCodeController,
                 textInputAction: TextInputAction.go,
                 onSubmitted: (_) => _signUp(),
@@ -204,6 +231,40 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: CheckboxListTile(
+                value: _isAdult,
+                onChanged: _loading
+                    ? null
+                    : (value) => setState(() {
+                        _isAdult = value ?? false;
+                        if (_isAdult) _ageError = null;
+                      }),
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(L10n.of(context).gruppechatConfirmAdult),
+                subtitle: _ageError == null
+                    ? null
+                    : Text(
+                        _ageError!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+              ),
+            ),
+            if (error != null)
+              Padding(
+                key: _errorKey,
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+              ),
             const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -218,15 +279,6 @@ class _GruppechatSignUpPageState extends State<GruppechatSignUpPage> {
                     : Text(L10n.of(context).createNewAccount),
               ),
             ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  error,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
             const SizedBox(height: 16),
           ],
         ),

@@ -475,8 +475,6 @@ Future<(AvatarRingLook?,)?> _showAvatarRingChoiceDialog(
                   onChanged: (value) => setState(() => glitter = value),
                 ),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
                   children: [
                     for (final color in chatColorChoices)
                       GroupColorSwatch(

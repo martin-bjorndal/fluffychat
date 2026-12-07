@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/history.dart';
 import 'package:fluffychat/gruppechat/photo_stacks.dart';
 import 'package:fluffychat/gruppechat/polls.dart';
@@ -72,7 +73,11 @@ class ChatEventList extends StatelessWidget {
     final list = SelectionArea(
       child: MediaQuery(
         data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(AppSettings.fontSizeFactor.value),
+          // Gruppechat: on top of the phone's text size
+          textScaler: gruppechatChatTextScaler(
+            context,
+            AppSettings.fontSizeFactor.value,
+          ),
         ),
         child: ListView.custom(
           padding: EdgeInsets.only(

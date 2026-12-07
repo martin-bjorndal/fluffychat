@@ -5,8 +5,12 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/gifs.dart';
+import 'package:fluffychat/gruppechat/matrix_group.dart';
+import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/file_description.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
@@ -79,42 +83,61 @@ class ImageBubble extends StatelessWidget {
                   : theme.dividerColor,
             ),
           ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: borderRadius,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Hero(
-                  tag: event.eventId,
-                  child: AppSettings.showThumbnailsInTimeline.value
-                      ? MxcImage(
-                          cacheKey: event.transactionId ?? event.eventId,
-                          cacheName: event.room.id,
-                          event: event,
-                          width: width,
-                          height: height,
-                          fit: fit,
-                          animated: animated,
-                          // Gruppechat: GIFs play, their thumbnail is still
-                          isThumbnail: thumbnailOnly && !event.isGif,
-                          placeholder: event.messageType == MessageTypes.Sticker
-                              ? null
-                              : (_) => _ImageBubblePlaceholder(
-                                  event: event,
-                                  width: width,
-                                  height: height,
-                                  fit: fit,
-                                ),
-                        )
-                      : _ImageBubblePlaceholder(
-                          event: event,
-                          width: width,
-                          height: height,
-                          fit: fit,
-                        ),
+          // Gruppechat: a text alternative for screen readers
+          // (lib/gruppechat/accessibility.dart)
+          child: Semantics(
+            container: true,
+            image: true,
+            button: onTap != null,
+            label: gruppechatImageLabel(
+              l10n: L10n.of(context),
+              event: event,
+              sender: event.senderFromMemoryOrFallback.groupDisplayname(
+                i18n: MatrixLocals(L10n.of(context)),
+              ),
+              isGif: event.isGif,
+              captionShown: fileDescription != null && textColor != null,
+            ),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: borderRadius,
+              child: ExcludeSemantics(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Hero(
+                      tag: event.eventId,
+                      child: AppSettings.showThumbnailsInTimeline.value
+                          ? MxcImage(
+                              cacheKey: event.transactionId ?? event.eventId,
+                              cacheName: event.room.id,
+                              event: event,
+                              width: width,
+                              height: height,
+                              fit: fit,
+                              animated: animated,
+                              // Gruppechat: GIFs play, their thumbnail is still
+                              isThumbnail: thumbnailOnly && !event.isGif,
+                              placeholder:
+                                  event.messageType == MessageTypes.Sticker
+                                  ? null
+                                  : (_) => _ImageBubblePlaceholder(
+                                      event: event,
+                                      width: width,
+                                      height: height,
+                                      fit: fit,
+                                    ),
+                            )
+                          : _ImageBubblePlaceholder(
+                              event: event,
+                              width: width,
+                              height: height,
+                              fit: fit,
+                            ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

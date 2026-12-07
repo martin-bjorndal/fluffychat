@@ -131,6 +131,15 @@ class _PrivacyButtons extends StatelessWidget {
                     launchUrlString(AppSettings.privacyPolicy.value),
                 child: Text(L10n.of(context).privacy, style: shadowTextStyle),
               ),
+            // Hanne Chat: the terms of use beside the privacy policy
+            if (AppSettings.tos.value.isNotEmpty)
+              TextButton(
+                onPressed: () => launchUrlString(AppSettings.tos.value),
+                child: Text(
+                  L10n.of(context).gruppechatTerms,
+                  style: shadowTextStyle,
+                ),
+              ),
             TextButton(
               onPressed: () => PlatformInfos.showDialog(context),
               child: Text(L10n.of(context).about, style: shadowTextStyle),

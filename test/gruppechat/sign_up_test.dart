@@ -2,8 +2,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:fluffychat/gruppechat/sign_up.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:matrix/matrix.dart';
 
 void main() {
   const token = registrationTokenStage;
@@ -98,5 +102,38 @@ void main() {
     expect(signUpProblemFor('M_WEAK_PASSWORD'), SignUpProblem.weakPassword);
     expect(signUpProblemFor('M_FORBIDDEN'), SignUpProblem.signUpDisabled);
     expect(signUpProblemFor('M_UNKNOWN'), SignUpProblem.other);
+  });
+
+  // The form showed raw exceptions such as «ClientException: Failed to
+  // fetch» when the phone was offline.
+  test('any sign-up error becomes something the form can say', () {
+    expect(
+      signUpProblemForError(
+        const SignUpException(SignUpProblem.invalidInviteCode),
+      ),
+      SignUpProblem.invalidInviteCode,
+    );
+    expect(
+      signUpProblemForError(
+        MatrixException.fromJson({'errcode': 'M_USER_IN_USE'}),
+      ),
+      SignUpProblem.usernameTaken,
+    );
+    expect(
+      signUpProblemForError(http.ClientException('Failed to fetch')),
+      SignUpProblem.noConnection,
+    );
+    expect(
+      signUpProblemForError(TimeoutException('slow')),
+      SignUpProblem.noConnection,
+    );
+    expect(signUpProblemForError(StateError('bug')), SignUpProblem.other);
+    expect(signUpServerMessage(StateError('bug')), isNull);
+    expect(
+      signUpServerMessage(
+        const SignUpException(SignUpProblem.other, 'Server says no'),
+      ),
+      'Server says no',
+    );
   });
 }

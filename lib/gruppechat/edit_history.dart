@@ -180,10 +180,18 @@ class GruppechatEditedLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The same padding either way, so the label stays put while selecting;
-    // it also keeps it apart from the time before it
-    final label = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: child,
+    // it also keeps it apart from the time before it. At least 24 points
+    // high, so it is big enough to tap (WCAG 2.5.8).
+    final label = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 24, minWidth: 24),
+      child: Align(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: child,
+        ),
+      ),
     );
     if (!enabled) return label;
     return Semantics(

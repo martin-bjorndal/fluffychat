@@ -65,7 +65,7 @@ class UnansweredPollBanner extends StatelessWidget {
       trailing: IconButton(
         color: theme.colorScheme.onSurfaceVariant,
         icon: const Icon(Icons.close),
-        tooltip: L10n.of(context).close,
+        tooltip: L10n.of(context).gruppechatHideUnansweredPolls,
         onPressed: () {
           final timeline = controller.timeline;
           final userId = controller.room.client.userID;

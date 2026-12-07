@@ -10,6 +10,7 @@ import 'package:fluffychat/gruppechat/voice_menu.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -144,8 +145,11 @@ class ChatInputRow extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(),
                     clipBehavior: Clip.hardEdge,
+                    // Gruppechat: named, and out of reach while folded away
                     child: PopupMenuButton<AddPopupMenuActions>(
                       useRootNavigator: true,
+                      tooltip: L10n.of(context).gruppechatAttachMore,
+                      enabled: !textMessageOnly,
                       icon: const Icon(Icons.add_circle_outline),
                       iconColor: theme.colorScheme.onPrimaryContainer,
                       // Gruppechat: a voice message from the menu too
@@ -297,16 +301,23 @@ class ChatInputRow extends StatelessWidget {
                     height: height,
                     width: 48,
                     alignment: Alignment.center,
-                    child: IconButton(
-                      tooltip: L10n.of(context).emojis,
-                      color: theme.colorScheme.onPrimaryContainer,
-                      icon: Icon(
-                        controller.showEmojiPicker
-                            ? Icons.keyboard
-                            : Icons.add_reaction_outlined,
-                        key: ValueKey(controller.showEmojiPicker),
+                    // Gruppechat: says what it does now, and whether the
+                    // picker is open
+                    child: Semantics(
+                      expanded: controller.showEmojiPicker,
+                      child: IconButton(
+                        tooltip: controller.showEmojiPicker
+                            ? L10n.of(context).gruppechatShowKeyboard
+                            : L10n.of(context).emojis,
+                        color: theme.colorScheme.onPrimaryContainer,
+                        icon: Icon(
+                          controller.showEmojiPicker
+                              ? Icons.keyboard
+                              : Icons.add_reaction_outlined,
+                          key: ValueKey(controller.showEmojiPicker),
+                        ),
+                        onPressed: controller.emojiPickerAction,
                       ),
-                      onPressed: controller.emojiPickerAction,
                     ),
                   ),
                   if (Matrix.of(context).isMultiAccount &&
@@ -321,52 +332,67 @@ class ChatInputRow extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2.0),
-                      child: InputBar(
-                        room: controller.room,
-                        minLines: 1,
-                        maxLines: 8,
-                        autofocus: !PlatformInfos.isMobile,
-                        keyboardType: TextInputType.multiline,
-                        textInputAction:
-                            AppSettings.sendOnEnter.value == true &&
-                                PlatformInfos.isMobile
-                            ? TextInputAction.send
-                            : null,
-                        onSubmitted: controller.onInputBarSubmitted,
-                        onSubmitImage: controller.sendImageFromClipBoard,
-                        onContentInserted: controller.sendKeyboardContent,
-                        focusNode: controller.inputFocus,
-                        controller: controller.sendController,
-                        textReplacer: controller.textReplacer,
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.only(
-                            left: 6.0,
-                            right: 6.0,
-                            bottom: 6.0,
-                            top: 3.0,
-                          ),
-                          counter: const SizedBox.shrink(),
-                          hintText: controller.room.encrypted
-                              ? L10n.of(context).encryptedMessage
-                              : L10n.of(context).unencryptedMessage,
-                          hintMaxLines: 1,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          filled: false,
-                        ),
-                        onChanged: controller.onInputBarChanged,
-                        suggestionEmojis:
-                            getDefaultEmojiLocale(
-                              AppSettings.emojiSuggestionLocale.value.isNotEmpty
-                                  ? Locale(
-                                      AppSettings.emojiSuggestionLocale.value,
-                                    )
-                                  : Localizations.localeOf(context),
-                            ).fold(
-                              [],
-                              (emojis, category) =>
-                                  emojis..addAll(category.emoji),
+                      // Gruppechat: a name that stays when the hint goes
+                      child: MergeSemantics(
+                        child: Semantics(
+                          label: L10n.of(context).gruppechatMessageTo(
+                            controller.room.getLocalizedDisplayname(
+                              MatrixLocals(L10n.of(context)),
                             ),
+                          ),
+                          child: InputBar(
+                            room: controller.room,
+                            minLines: 1,
+                            maxLines: 8,
+                            autofocus: !PlatformInfos.isMobile,
+                            keyboardType: TextInputType.multiline,
+                            textInputAction:
+                                AppSettings.sendOnEnter.value == true &&
+                                    PlatformInfos.isMobile
+                                ? TextInputAction.send
+                                : null,
+                            onSubmitted: controller.onInputBarSubmitted,
+                            onSubmitImage: controller.sendImageFromClipBoard,
+                            onContentInserted: controller.sendKeyboardContent,
+                            focusNode: controller.inputFocus,
+                            controller: controller.sendController,
+                            textReplacer: controller.textReplacer,
+                            decoration: InputDecoration(
+                              contentPadding: const EdgeInsets.only(
+                                left: 6.0,
+                                right: 6.0,
+                                bottom: 6.0,
+                                top: 3.0,
+                              ),
+                              counter: const SizedBox.shrink(),
+                              hintText: controller.room.encrypted
+                                  ? L10n.of(context).encryptedMessage
+                                  : L10n.of(context).unencryptedMessage,
+                              hintMaxLines: 1,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              filled: false,
+                            ),
+                            onChanged: controller.onInputBarChanged,
+                            suggestionEmojis:
+                                getDefaultEmojiLocale(
+                                  AppSettings
+                                          .emojiSuggestionLocale
+                                          .value
+                                          .isNotEmpty
+                                      ? Locale(
+                                          AppSettings
+                                              .emojiSuggestionLocale
+                                              .value,
+                                        )
+                                      : Localizations.localeOf(context),
+                                ).fold(
+                                  [],
+                                  (emojis, category) =>
+                                      emojis..addAll(category.emoji),
+                                ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
