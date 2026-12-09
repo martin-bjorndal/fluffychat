@@ -15,6 +15,7 @@
 library;
 
 import 'package:fluffychat/gruppechat/effects.dart';
+import 'package:fluffychat/gruppechat/emoji_catching.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:flutter/widgets.dart';
@@ -220,6 +221,50 @@ void main() {
       );
       bobTimeline.cancelSubscriptions();
     });
+
+    // Synnøve: «Gjør det mulig å fange en eller to. Når man slipper den så
+    // flyr den opp». Where the emojis float is random and drawn by the
+    // overlay; here they are made up, and test/gruppechat/effects_test.dart
+    // catches a drawn one
+    test(
+      'alice catches two of the hearts bob sends and lets them fly',
+      () async {
+        final eventId = await bobChat.sendTextEvent('🥰');
+        final hug = await arrives(
+          aliceTimeline,
+          "bob's 🥰",
+          (e) => e.eventId == eventId,
+        );
+        final play = gruppechatPlayOf(hug)!;
+        expect((play.effect, play.emoji), (null, '🥰'));
+
+        const second = Duration(seconds: 1);
+        final catcher = GruppechatEmojiCatcher();
+        final flights = [
+          for (var i = 0; i < 22; i++) Offset(30.0 + i * 15, 500.0 - i * 10),
+        ];
+        // A finger far from them catches nothing; two fingers catch two
+        expect(
+          catcher.catchAt(1, const Offset(700, 50), second, flights),
+          null,
+        );
+        expect(catcher.catchAt(2, flights[3], second, flights), 3);
+        expect(catcher.catchAt(3, flights[12], second, flights), 12);
+        // Held past the end of the effect, they stay, following the fingers
+        final end = gruppechatEffectDuration(play.effect) + second;
+        catcher.move(2, const Offset(200, 300));
+        expect(catcher.busyAt(end), isTrue);
+        expect(catcher.centerOf(3, flights[3], end), const Offset(200, 300));
+        // Let go, they fly up and are gone within a second
+        catcher.release(2, end);
+        catcher.release(3, end);
+        expect(
+          catcher.centerOf(3, null, end + second ~/ 10)!.dy,
+          lessThan(300),
+        );
+        expect(catcher.busyAt(end + second), isFalse);
+      },
+    );
 
     test('cats: a meowing effect and meowing notification sounds', () async {
       final eventId = await gruppechatSendWithEffect(
