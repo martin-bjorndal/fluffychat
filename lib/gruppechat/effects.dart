@@ -4,8 +4,12 @@
 
 import 'dart:math';
 
+import 'package:fluffychat/gruppechat/emoji_catching.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
+import 'package:fluffychat/gruppechat/swipe_back.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 // The same Markdown as any message the app sends
@@ -250,7 +254,9 @@ Event? gruppechatEffectToPlay(
 
 /// Plays [play] ([gruppechatPlayOf]) over whatever is under it, then
 /// removes itself: its effect, with the effect's sound if the sender chose
-/// it, or without one, its emoji floating up without a sound.
+/// it, or without one, its emoji floating up without a sound. Floating
+/// emojis can be caught with a finger ([GruppechatEmojiCatcher]); it then
+/// stays until the last one let go has flown off.
 class GruppechatEffectOverlay extends StatefulWidget {
   final GruppechatPlay play;
   final VoidCallback onDone;
@@ -268,14 +274,22 @@ class GruppechatEffectOverlay extends StatefulWidget {
 
 class _GruppechatEffectOverlayState extends State<GruppechatEffectOverlay>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: gruppechatEffectDuration(widget.play.effect),
-  )..forward().whenComplete(widget.onDone);
+  late final Duration _duration = gruppechatEffectDuration(widget.play.effect);
+
+  /// How long it has played, as of the last frame.
+  final _elapsed = ValueNotifier(Duration.zero);
+  late final Ticker _ticker = createTicker(_tick);
   late final GruppechatEffect? _effect = widget.play.effect;
 
   late final bool _floats = _effect?.floats ?? true;
   late final List<_Particle> _particles = _Particle.many(_effect);
+  final _catcher = GruppechatEmojiCatcher();
+
+  /// The fingers kept from swiping back, until they lift.
+  final _exempt = <int>{};
+
+  /// Where the floating emojis can be caught, as last drawn.
+  var _catchable = const <Offset?>[];
 
   /// Each particle's emoji, laid out once.
   late final List<TextPainter> _emojis = [
@@ -290,9 +304,25 @@ class _GruppechatEffectOverlayState extends State<GruppechatEffectOverlay>
         )..layout(),
   ];
 
+  double get _progress =>
+      (_elapsed.value.inMicroseconds / _duration.inMicroseconds).clamp(
+        0.0,
+        1.0,
+      );
+
+  void _tick(Duration elapsed) {
+    _elapsed.value = elapsed;
+    _catcher.letGoOfOld(elapsed);
+    if (elapsed >= _duration && !_catcher.busyAt(elapsed)) {
+      _ticker.stop();
+      widget.onDone();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _ticker.start();
     if (_effect case final effect? when widget.play.chosen) {
       GruppechatSounds.play(effect.asset);
     }
@@ -300,11 +330,35 @@ class _GruppechatEffectOverlayState extends State<GruppechatEffectOverlay>
 
   @override
   void dispose() {
-    _controller.dispose();
+    // Fingers still down, also on an emoji let go after the longest hold
+    _exempt.forEach(GruppechatSwipeBack.endExempt);
+    _ticker.dispose();
+    _elapsed.dispose();
     for (final emoji in _emojis) {
       emoji.dispose();
     }
     super.dispose();
+  }
+
+  void _down(PointerDownEvent event) {
+    final caught = _catcher.catchAt(
+      event.pointer,
+      event.localPosition,
+      _elapsed.value,
+      _catchable,
+    );
+    if (caught == null) return;
+    // Dragging it sideways doesn't go back to the chat list
+    GruppechatSwipeBack.exemptPointer(event.pointer);
+    _exempt.add(event.pointer);
+    HapticFeedback.selectionClick();
+  }
+
+  void _up(PointerEvent event) {
+    _catcher.release(event.pointer, _elapsed.value);
+    if (_exempt.remove(event.pointer)) {
+      GruppechatSwipeBack.endExempt(event.pointer);
+    }
   }
 
   @override
@@ -314,14 +368,54 @@ class _GruppechatEffectOverlayState extends State<GruppechatEffectOverlay>
       // animations off
       return const SizedBox.shrink();
     }
-    return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) => CustomPaint(
-          size: Size.infinite,
-          painter: _floats
-              ? _EmojiPainter(_emojis, _particles, _controller.value)
-              : _EffectPainter(_effect!, _particles, _controller.value),
+    if (!_floats) {
+      return IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _elapsed,
+          builder: (context, _) => CustomPaint(
+            size: Size.infinite,
+            painter: _EffectPainter(_effect!, _particles, _progress),
+          ),
+        ),
+      );
+    }
+    // Only a touch on an emoji is the overlay's ([_EmojiPainter.hitTest]);
+    // any other goes through to the chat
+    return Listener(
+      onPointerDown: _down,
+      onPointerMove: (event) =>
+          _catcher.move(event.pointer, event.localPosition),
+      onPointerUp: _up,
+      onPointerCancel: _up,
+      child: LayoutBuilder(
+        builder: (context, constraints) => AnimatedBuilder(
+          animation: _elapsed,
+          builder: (context, _) {
+            final size = constraints.biggest;
+            final now = _elapsed.value;
+            final progress = _progress;
+            final catchable = <Offset?>[];
+            final centers = <Offset?>[];
+            final scales = <double>[];
+            for (final (i, p) in _particles.indexed) {
+              final life = p.lifeAt(progress);
+              final flight = p.floatingAt(progress, size);
+              // Not while it shrinks away
+              catchable.add(life <= _Particle.ending ? flight : null);
+              centers.add(_catcher.centerOf(i, flight, now));
+              scales.add(_catcher.isCaught(i) ? 1.0 : _Particle.endingAt(life));
+            }
+            _catchable = catchable;
+            return CustomPaint(
+              size: Size.infinite,
+              painter: _EmojiPainter(
+                _emojis,
+                centers,
+                scales,
+                hits: (point) => _catcher.nearest(point, catchable) != null,
+              ),
+            );
+          },
         ),
       ),
     );
@@ -372,8 +466,24 @@ class _Particle {
   double lifeAt(double progress, {double? length}) =>
       ((progress - delay) / (length ?? 1 - delay)).clamp(0.0, 1.0);
 
-  /// 1, going to 0 over the last fifth of its flight [t].
-  static double endingAt(double t) => t > 0.8 ? (1 - t) / 0.2 : 1.0;
+  /// Where it is as a floating emoji at [progress] on a screen of [size],
+  /// rising from the bottom and swaying; null before it starts and after
+  /// it ends.
+  Offset? floatingAt(double progress, Size size) {
+    final t = lifeAt(progress);
+    if (t <= 0 || t >= 1) return null;
+    return Offset(
+      (x + drift * sin(t * 7)) * size.width,
+      size.height + 30 - t * (size.height + 80),
+    );
+  }
+
+  /// Where in its flight it starts to shrink (or fade) away.
+  static const double ending = 0.8;
+
+  /// 1, going to 0 over the last fifth of its flight [t]. Shrinking rather
+  /// than fading a floating emoji: fading a picture would take a layer each.
+  static double endingAt(double t) => t > ending ? (1 - t) / (1 - ending) : 1.0;
 
   static const _party = [
     Color(0xFFFF4F8B),
@@ -580,37 +690,39 @@ class _EffectPainter extends CustomPainter {
   bool shouldRepaint(_EffectPainter old) => old.progress != progress;
 }
 
-/// Emojis floating up from the bottom, swaying, and fading at the end.
+/// Emojis floating up from the bottom, swaying, and shrinking away at the
+/// end, or where [GruppechatEmojiCatcher] has them.
 class _EmojiPainter extends CustomPainter {
   final List<TextPainter> emojis;
-  final List<_Particle> particles;
-  final double progress;
 
-  _EmojiPainter(this.emojis, this.particles, this.progress);
+  /// Where each is, null where it isn't on the screen.
+  final List<Offset?> centers;
+  final List<double> scales;
+
+  /// Whether a touch at a point catches an emoji.
+  final bool Function(Offset) hits;
+
+  _EmojiPainter(this.emojis, this.centers, this.scales, {required this.hits});
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < particles.length; i++) {
-      final p = particles[i];
-      final t = p.lifeAt(progress);
-      if (t <= 0 || t >= 1) continue;
+    for (var i = 0; i < centers.length; i++) {
+      final center = centers[i];
+      if (center == null || scales[i] <= 0) continue;
       final emoji = emojis[i];
-      final center = Offset(
-        (p.x + p.drift * sin(t * 7)) * size.width,
-        size.height + 30 - t * (size.height + 80),
-      );
-      // Shrinks away at the end: fading a picture would take a layer each
-      final shrink = _Particle.endingAt(t);
       canvas.save();
       canvas.translate(center.dx, center.dy);
-      canvas.scale(shrink);
+      canvas.scale(scales[i]);
       emoji.paint(canvas, Offset(-emoji.width / 2, -emoji.height / 2));
       canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_EmojiPainter old) => old.progress != progress;
+  bool hitTest(Offset position) => hits(position);
+
+  @override
+  bool shouldRepaint(_EmojiPainter old) => true;
 }
 
 /// Asks which effect to send a message with, from the send button's long

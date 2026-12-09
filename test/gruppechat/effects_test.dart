@@ -10,8 +10,10 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:fluffychat/gruppechat/effects.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
+import 'package:fluffychat/gruppechat/swipe_back.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,6 +103,83 @@ void main() {
       // Only an effect the sender chose plays its sound
       expect(sounds, [if (play.chosen) play.effect!.asset], reason: play.emoji);
     }
+  });
+
+  // Synnøve: «Gjør det mulig å fange en eller to. Når man slipper den så
+  // flyr den opp» (lib/gruppechat/emoji_catching.dart)
+  testWidgets('a floating emoji can be caught, held and let go, and a touch '
+      'elsewhere still reaches the chat', (tester) async {
+    var done = 0;
+    var chatTaps = 0;
+    var backs = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GruppechatSwipeBack(
+          enabled: true,
+          onBack: () => backs++,
+          child: Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) => chatTaps++,
+                child: const SizedBox.expand(),
+              ),
+              Positioned.fill(
+                child: GruppechatEffectOverlay(
+                  play: (effect: null, emoji: '🥰', chosen: false),
+                  onDone: () => done++,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final overlay = tester.renderObject(
+      find
+          .descendant(
+            of: find.byType(GruppechatEffectOverlay),
+            matching: find.byType(Listener),
+          )
+          .first,
+    );
+    bool onEmoji(Offset point) =>
+        tester.hitTestOnBinding(point).path.any((e) => e.target == overlay);
+    final points = [
+      for (var y = 0.0; y < 600; y += 8)
+        for (var x = 24.0; x < 560; x += 8) Offset(x, y),
+    ];
+    // Where they float is random: wait a few frames for one, if need be
+    var emoji = points.firstWhereOrNull(onEmoji);
+    for (var i = 0; emoji == null && i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      emoji = points.firstWhereOrNull(onEmoji);
+    }
+    final elsewhere = points.firstWhere((point) => !onEmoji(point));
+
+    await tester.tapAt(elsewhere);
+    expect(chatTaps, 1);
+
+    final finger = await tester.startGesture(emoji!);
+    expect(chatTaps, 1);
+    // Held past the end of the effect, it stays
+    await tester.pump(const Duration(seconds: 4));
+    expect(done, 0);
+    // Dragged sideways, it doesn't go back to the chat list
+    for (var i = 0; i < 6; i++) {
+      await finger.moveBy(const Offset(50, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await finger.up();
+    expect(backs, 0);
+    await tester.pump(const Duration(milliseconds: 100));
+    // Let go, it flies up and off, and then the effect is done, once
+    expect(done, 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(done, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(done, 1);
   });
 
   // With gold glitter and snow (1.1.45) the list grew past the height a

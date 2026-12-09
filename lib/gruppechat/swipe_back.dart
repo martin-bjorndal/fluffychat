@@ -44,14 +44,22 @@ class GruppechatSwipeBack extends StatefulWidget {
   /// Marks [child] (a message) as a place where a swipe never goes back.
   static Widget exempt({required Widget child}) => Listener(
     behavior: HitTestBehavior.translucent,
-    onPointerDown: (event) => _exemptPointers.add(event.pointer),
-    onPointerUp: (event) => _exemptPointers.remove(event.pointer),
-    onPointerCancel: (event) => _exemptPointers.remove(event.pointer),
+    onPointerDown: (event) => exemptPointer(event.pointer),
+    onPointerUp: (event) => endExempt(event.pointer),
+    onPointerCancel: (event) => endExempt(event.pointer),
     child: child,
   );
 
-  /// Pointers that went down on a message. Being deeper, its listener sees
-  /// a touch before the swipe's recognizer is asked about it.
+  /// Keeps a swipe of [pointer] from going back until [endExempt]: for a
+  /// touch that catches something, as a floating emoji (effects.dart).
+  /// Call it from a listener deeper than this, as the touch goes down.
+  static void exemptPointer(int pointer) => _exemptPointers.add(pointer);
+
+  static void endExempt(int pointer) => _exemptPointers.remove(pointer);
+
+  /// Pointers that went down on a message or caught a floating emoji.
+  /// Being deeper, their listener sees a touch before the swipe's
+  /// recognizer is asked about it.
   static final Set<int> _exemptPointers = {};
 
   /// The strip at each side that belongs to the system's back swipe: the
