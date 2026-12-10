@@ -4038,5 +4038,21 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "gruppechatSendAsSpoiler": "Send as spoiler",
+    "@gruppechatSendAsSpoiler": {},
+    "gruppechatSpoiler": "Spoiler",
+    "@gruppechatSpoiler": {},
+    "gruppechatSpoilerWithReason": "Spoiler: {reason}",
+    "@gruppechatSpoilerWithReason": {
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatSpoilerTapToRead": "tap to read",
+    "@gruppechatSpoilerTapToRead": {},
+    "gruppechatSpoilerTapToHide": "Tap to hide again",
+    "@gruppechatSpoilerTapToHide": {}
 }

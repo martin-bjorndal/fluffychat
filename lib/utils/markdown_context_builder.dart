@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,6 +132,23 @@ class MarkdownContextBuilder extends StatelessWidget {
                 selection.start,
                 selection.end,
                 '~~$selectedText~~',
+              );
+              ContextMenuController.removeAny();
+            },
+          ),
+          // Gruppechat: hidden until tapped (lib/gruppechat/spoilers.dart)
+          ContextMenuButtonItem(
+            label: l10n.gruppechatSpoiler,
+            onPressed: () {
+              final selection = controller.selection;
+              controller.text = controller.text.replaceRange(
+                selection.start,
+                selection.end,
+                // Spaces stay outside, where markdown still sees the ||
+                selectedText.replaceFirstMapped(
+                  RegExp(r'^(\s*)(.*?)(\s*)$', dotAll: true),
+                  (m) => '${m[1]}${gruppechatWrapSpoiler(m[2]!)}${m[3]}',
+                ),
               );
               ContextMenuController.removeAny();
             },

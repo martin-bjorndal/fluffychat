@@ -9,6 +9,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/gruppechat/group_mentions.dart';
 import 'package:fluffychat/gruppechat/matrix_group.dart';
+import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
 import 'package:fluffychat/utils/event_checkbox_extension.dart';
@@ -529,29 +530,15 @@ class HtmlMessage extends StatelessWidget {
         if (!node.attributes.containsKey('data-mx-spoiler')) {
           continue block;
         }
-        var obscure = true;
+        // Gruppechat: a label to tap until it is opened
+        // (lib/gruppechat/spoilers.dart)
         return WidgetSpan(
-          child: StatefulBuilder(
-            builder: (context, setState) => InkWell(
-              splashColor: Colors.transparent,
-              onTap: () => setState(() {
-                obscure = !obscure;
-              }),
-              child: Text.rich(
-                TextSpan(
-                  children: _renderWithLineBreaks(
-                    node.nodes,
-                    context,
-                    depth: depth,
-                  ),
-                ),
-                style: TextStyle(
-                  fontSize: fontSize,
-                  color: textColor,
-                  backgroundColor: obscure ? textColor : null,
-                ),
-              ),
-            ),
+          child: GruppechatSpoiler(
+            reason: node.attributes['data-mx-spoiler'],
+            textColor: textColor,
+            fontSize: fontSize,
+            content: () =>
+                _renderWithLineBreaks(node.nodes, context, depth: depth),
           ),
         );
       block:

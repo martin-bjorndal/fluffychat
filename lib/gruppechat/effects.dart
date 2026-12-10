@@ -5,16 +5,15 @@
 import 'dart:math';
 
 import 'package:fluffychat/gruppechat/emoji_catching.dart';
+import 'package:fluffychat/gruppechat/plus_lines.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
+import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:fluffychat/gruppechat/swipe_back.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-// The same Markdown as any message the app sends
-// ignore: implementation_imports
-import 'package:matrix/src/utils/markdown.dart';
 
 /// What a message can be sent with: an animation over the chat, with a
 /// sound, for whoever has the chat open when it comes in or opens it
@@ -131,7 +130,9 @@ bool _maySetOff(Event event, Set<String> types) =>
     !event.redacted &&
     types.contains(event.messageType) &&
     event.relationshipType != RelationshipTypes.edit &&
-    event.content[gruppechatEffectKey] == null;
+    event.content[gruppechatEffectKey] == null &&
+    // A word in a spoiler would give it away
+    !gruppechatHasSpoiler(event);
 
 /// What [played] in [gruppechatEffectToPlay] knows a message by: the id
 /// the sender's phone gave it, if it has one, as one's own message has
@@ -195,14 +196,9 @@ Future<String?> gruppechatSendWithEffect(
       if (mentions.isNotEmpty) 'user_ids': mentions.toList(),
     };
   }
-  final html = markdown(
-    text,
-    getEmotePacks: () => room.getImagePacksFlat(ImagePackUsage.emoticon),
-    getMention: room.getMention,
-    convertLinebreaks: room.client.convertLinebreaksInFormatting,
-  );
-  // Plain text comes back with only line breaks and escaped characters
-  if (RegExp(r'<(?!br />)[a-zA-Z/]').hasMatch(html)) {
+  // With a «+» at the start of a line kept as text
+  final html = gruppechatFormattedBody(room, text);
+  if (html != null) {
     content['format'] = 'org.matrix.custom.html';
     content['formatted_body'] = html;
   }
@@ -725,11 +721,15 @@ class _EmojiPainter extends CustomPainter {
   bool shouldRepaint(_EmojiPainter old) => true;
 }
 
-/// Asks which effect to send a message with, from the send button's long
-/// press.
-Future<GruppechatEffect?> gruppechatPickEffect(BuildContext context) {
+/// How the long press on the send button sends a message: with an effect,
+/// or (never both) as a spoiler (lib/gruppechat/spoilers.dart).
+typedef GruppechatSendStyle = ({GruppechatEffect? effect, bool spoiler});
+
+/// Asks how to send a message, from the send button's long press: «Send as
+/// spoiler» first, then the effects.
+Future<GruppechatSendStyle?> gruppechatPickSendStyle(BuildContext context) {
   final l10n = L10n.of(context);
-  return showModalBottomSheet<GruppechatEffect>(
+  return showModalBottomSheet<GruppechatSendStyle>(
     context: context,
     // Scrolls when the effects don't fit, as on a small phone
     builder: (context) => SafeArea(
@@ -742,12 +742,20 @@ Future<GruppechatEffect?> gruppechatPickEffect(BuildContext context) {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
+          ListTile(
+            key: const Key('send_as_spoiler'),
+            leading: const Text('🙈', style: TextStyle(fontSize: 24)),
+            title: Text(l10n.gruppechatSendAsSpoiler),
+            onTap: () =>
+                Navigator.of(context).pop((effect: null, spoiler: true)),
+          ),
           for (final effect in GruppechatEffect.values)
             ListTile(
               key: Key('effect_${effect.name}'),
               leading: Text(effect.emoji, style: const TextStyle(fontSize: 24)),
               title: Text(effect.label(l10n)),
-              onTap: () => Navigator.of(context).pop(effect),
+              onTap: () =>
+                  Navigator.of(context).pop((effect: effect, spoiler: false)),
             ),
         ],
       ),

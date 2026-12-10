@@ -82,6 +82,8 @@ class _EditContent extends StatelessWidget {
                 MatrixLocals(L10n.of(context)),
                 withSenderNamePrefix: false,
                 hideReply: true,
+                // Gruppechat: a spoiler stays hidden
+                plaintextBody: true,
               )
               .trim()
               .replaceAll('\n', ' '),

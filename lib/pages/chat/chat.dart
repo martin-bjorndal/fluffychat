@@ -32,6 +32,7 @@ import 'package:fluffychat/gruppechat/membership.dart';
 import 'package:fluffychat/gruppechat/message_lifetime.dart';
 import 'package:fluffychat/gruppechat/photo_stacks.dart';
 import 'package:fluffychat/gruppechat/pinned_messages.dart';
+import 'package:fluffychat/gruppechat/plus_lines.dart';
 import 'package:fluffychat/gruppechat/polls.dart';
 import 'package:fluffychat/gruppechat/screenshot_block.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
@@ -361,7 +362,8 @@ class ChatController extends State<ChatPageWithRoom>
     if (!mounted || !proceed) return;
     for (final item in shareItems) {
       if (item is FileShareItem) continue;
-      if (item is TextShareItem) room.sendTextEvent(item.value);
+      // Gruppechat: a «+» at the start of a line stays text
+      if (item is TextShareItem) gruppechatSendText(room, item.value);
       if (item is ContentShareItem) room.sendEvent(item.value.copy());
     }
     final files = shareItems
@@ -645,9 +647,10 @@ class ChatController extends State<ChatPageWithRoom>
 
   Future<void> sendWithEffectAction() async {
     if (sendController.text.trim().isEmpty || editEvent != null) return;
-    final effect = await gruppechatPickEffect(context);
-    if (effect == null || !mounted) return;
-    await send(effect: effect);
+    // Gruppechat: or as a spoiler (lib/gruppechat/spoilers.dart)
+    final style = await gruppechatPickSendStyle(context);
+    if (style == null || !mounted) return;
+    await send(effect: style.effect, spoiler: style.spoiler);
   }
 
   Future<void> _insert(int index) async {
@@ -823,7 +826,7 @@ class ChatController extends State<ChatPageWithRoom>
     Matrix.of(context).setActiveClient(c);
   });
 
-  Future<void> send({GruppechatEffect? effect}) async {
+  Future<void> send({GruppechatEffect? effect, bool spoiler = false}) async {
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     _storeInputTimeoutTimer?.cancel();
@@ -853,7 +856,8 @@ class ChatController extends State<ChatPageWithRoom>
     if (listEndsAtEventId != null) scrollDown();
     // Gruppechat: only what people typed themselves runs as a command, never
     // a replacement (lib/gruppechat/text_replacements.dart)
-    var parseCommands = gruppechatMayRunCommand(sendController.text, text);
+    var parseCommands =
+        !spoiler && gruppechatMayRunCommand(sendController.text, text);
 
     final commandMatch = parseCommands
         ? RegExp(r'^\/(\w+)').firstMatch(text)
@@ -888,13 +892,17 @@ class ChatController extends State<ChatPageWithRoom>
         threadRootEventId: activeThreadId,
       );
     } else {
+      // Gruppechat: a «+» at the start of a line stays text
       // ignore: unawaited_futures
-      room.sendTextEvent(
+      gruppechatSendText(
+        room,
         text,
         inReplyTo: replyEvent,
         editEventId: editEvent?.eventId,
         parseCommands: parseCommands,
         threadRootEventId: activeThreadId,
+        // Gruppechat: hidden whole (lib/gruppechat/spoilers.dart)
+        sendAsSpoiler: spoiler,
       );
     }
     sendController.value = TextEditingValue(

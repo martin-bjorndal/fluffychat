@@ -9,6 +9,7 @@ import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/gruppechat/bubbles.dart';
+import 'package:fluffychat/gruppechat/plus_lines.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/push_helper.dart';
@@ -191,7 +192,9 @@ Future<void> notificationTap(
             );
           }
 
-          await room.sendTextEvent(
+          // Gruppechat: a «+» at the start of a line stays text
+          await gruppechatSendText(
+            room,
             input,
             parseCommands: false,
             displayPendingEvent: false,

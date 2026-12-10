@@ -18,9 +18,11 @@ import 'package:fluffychat/gruppechat/change_notices.dart';
 import 'package:fluffychat/gruppechat/chat_reading.dart';
 import 'package:fluffychat/gruppechat/clock.dart';
 import 'package:fluffychat/gruppechat/edit_history.dart';
+import 'package:fluffychat/gruppechat/effects.dart';
 import 'package:fluffychat/gruppechat/emoji.dart';
 import 'package:fluffychat/gruppechat/message_actions.dart';
 import 'package:fluffychat/gruppechat/pinned_messages.dart';
+import 'package:fluffychat/gruppechat/plus_lines.dart';
 import 'package:fluffychat/gruppechat/polls.dart';
 import 'package:fluffychat/gruppechat/read_positions.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -232,6 +234,103 @@ void main() {
         'Pizza i kveld?',
       );
     });
+
+    test(
+      'a «+» at the start of a line stays text, «-» still makes a list',
+      () async {
+        String? formatted(Event e) =>
+            e.content.tryGet<String>('formatted_body');
+        const plus = '+ ta med kake\n+ brus';
+        final plusId = await gruppechatSendText(aliceChat, plus);
+        final plusMessage = await arrives(
+          bobTimeline,
+          'the «+» lines',
+          (e) => e.eventId == plusId,
+        );
+        expect(plusMessage.body, plus, reason: 'sent as typed');
+        // Several lines are sent with line breaks, as any message
+        expect(formatted(plusMessage), '+ ta med kake<br/>+ brus');
+
+        const mixed = '**Huskeliste**\n+ brus';
+        final mixedId = await gruppechatSendText(aliceChat, mixed);
+        final mixedMessage = await arrives(
+          bobTimeline,
+          'bold and a «+» line',
+          (e) => e.eventId == mixedId,
+        );
+        expect(mixedMessage.body, mixed);
+        expect(
+          formatted(mixedMessage),
+          contains('<strong>Huskeliste</strong>'),
+        );
+        expect(formatted(mixedMessage), isNot(contains('<li>')));
+        expect(formatted(mixedMessage), contains('+ brus'));
+        expect(formatted(mixedMessage), isNot(contains(r'\+')));
+
+        final listId = await gruppechatSendText(aliceChat, '- kake\n- brus');
+        final list = await arrives(
+          bobTimeline,
+          'the «-» list',
+          (e) => e.eventId == listId,
+        );
+        expect(formatted(list), contains('<li>kake</li>'));
+
+        // An edit and a reply keep the «+» as text as well
+        await gruppechatSendText(
+          aliceChat,
+          '+ brus og chips',
+          editEventId: plusId,
+        );
+        await eventually(
+          'bob sees the edit',
+          () =>
+              bobTimeline.events
+                  .firstWhere((e) => e.eventId == plusId)
+                  .getDisplayEvent(bobTimeline)
+                  .body ==
+              '+ brus og chips',
+        );
+        final edited = bobTimeline.events
+            .firstWhere((e) => e.eventId == plusId)
+            .getDisplayEvent(bobTimeline);
+        expect(formatted(edited), isNull);
+        final lone = await gruppechatSendText(aliceChat, '+');
+        final loneMessage = await arrives(
+          bobTimeline,
+          'a lone «+»',
+          (e) => e.eventId == lone,
+        );
+        expect(loneMessage.body, '+');
+        expect(formatted(loneMessage), isNull);
+
+        final replyId = await gruppechatSendText(
+          bobChat,
+          '+ is',
+          inReplyTo: plusMessage,
+        );
+        final reply = await arrives(
+          aliceTimeline,
+          'the «+» reply',
+          (e) => e.eventId == replyId,
+        );
+        expect(reply.inReplyToEventId(), plusId);
+        expect(formatted(reply) ?? '', isNot(contains('<li>')));
+
+        // And so does a message sent with an effect
+        final effectId = await gruppechatSendWithEffect(
+          aliceChat,
+          '+ ballongar',
+          GruppechatEffect.confetti,
+        );
+        final withEffect = await arrives(
+          bobTimeline,
+          'the «+» message with an effect',
+          (e) => e.eventId == effectId,
+        );
+        expect(withEffect.body, '+ ballongar');
+        expect(formatted(withEffect) ?? '', isNot(contains('<li>')));
+      },
+    );
 
     test('reactions are collected under the message', () async {
       final eventId = await aliceChat.sendTextEvent('Hvem blir med?');

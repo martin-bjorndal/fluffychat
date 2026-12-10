@@ -199,7 +199,8 @@ void main() {
         supportedLocales: L10n.supportedLocales,
         home: Builder(
           builder: (context) => TextButton(
-            onPressed: () async => picked = await gruppechatPickEffect(context),
+            onPressed: () async =>
+                picked = (await gruppechatPickSendStyle(context))?.effect,
             child: const Text('send'),
           ),
         ),
