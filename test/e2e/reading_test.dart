@@ -171,6 +171,125 @@ void main() {
     });
   });
 
+  // Reported for 1.1.56 (on a PC, in Chrome): a chat stayed unread while it
+  // was open, also after leaving and opening it again, and only "Mark as
+  // read" helped. A message of carol's that could not be sent stays at the
+  // bottom of the chat, and the read marker went on it, which the server
+  // doesn't know, so nothing was marked.
+  group('A message that failed to send', skip: skipWithoutTestServer, () {
+    late Client bob;
+    late Client carol;
+    late TestGroup group;
+    late L10n l10n;
+    Room channel(Client client, String name) =>
+        client.getRoomById(group.channels[name]!)!;
+
+    /// Carol sends a message too big for the server, which stays at the
+    /// bottom of her chat as not sent.
+    Future<void> carolFailsToSend(Room room) async {
+      final timeline = await room.getTimeline();
+      try {
+        try {
+          // Without markdown, which takes minutes over so long a text
+          await room.sendTextEvent(
+            'x' * 70000,
+            parseMarkdown: false,
+            parseCommands: false,
+          );
+        } catch (_) {
+          // Too big to send
+        }
+        await eventually(
+          'her message is not sent',
+          () => timeline.events.firstOrNull?.status.isError ?? false,
+        );
+      } finally {
+        timeline.cancelSubscriptions();
+      }
+    }
+
+    setUpAll(() async {
+      SharedPreferences.setMockInitialValues({});
+      l10n = await lookupL10n(const Locale('nb'));
+      NotificationShade.install();
+      bob = await logIn('bob');
+      carol = await logIn('carol');
+      group = await newGroup(bob, [carol], channels: ['general', 'spill']);
+    });
+    tearDownAll(logOutEveryone);
+
+    test('does not keep the chat unread when it is opened', () async {
+      final room = channel(carol, 'general');
+      await carolFailsToSend(room);
+
+      await channel(bob, 'general').sendTextEvent('Fekk du sendt det?');
+      await eventually(
+        'carol gets the question',
+        () => room.lastEvent?.body == 'Fekk du sendt det?' && room.isUnread,
+      );
+      final timeline = await room.getTimeline();
+      expect(
+        timeline.events.first.status.isError,
+        isTrue,
+        reason: 'her message stays at the bottom of the chat',
+      );
+      timeline.cancelSubscriptions();
+      final (_, target) = await openChat(room, l10n);
+      expect(target, room.lastEvent?.eventId);
+      await eventually(
+        'the channel is no longer unread for carol',
+        () => !room.hasNewMessages && room.notificationCount == 0,
+      );
+    });
+
+    test('nor while the chat is open', () async {
+      final room = channel(carol, 'general');
+      final timeline = await room.getTimeline();
+      try {
+        await channel(bob, 'general').sendTextEvent('Hallo?');
+        expect(
+          timeline.events.first.status.isError,
+          isTrue,
+          reason: 'her message from before still could not be sent',
+        );
+        await eventually(
+          'the message shows in carol\'s open chat',
+          () =>
+              timeline.events.any((event) => event.body == 'Hallo?') &&
+              room.isUnread,
+        );
+        // As the chat page does on every update of the chat
+        final target = readMarkerTarget(room, timeline, scrolledUp: false);
+        expect(target, room.lastEvent?.eventId);
+        await timeline.setReadMarker(eventId: target, public: true);
+        await eventually(
+          'the channel is no longer unread for carol',
+          () => !room.hasNewMessages && room.notificationCount == 0,
+        );
+      } finally {
+        timeline.cancelSubscriptions();
+      }
+    });
+
+    test('"Mark as read" marks it read when it is the last', () async {
+      final room = channel(carol, 'spill');
+      await channel(bob, 'spill').sendTextEvent('Spel i kveld?');
+      await eventually(
+        'carol gets the question',
+        () => room.lastEvent?.body == 'Spel i kveld?' && room.isUnread,
+      );
+      await carolFailsToSend(room);
+      expect(room.lastEvent?.status.isError, isTrue);
+
+      expect(offersMarkRead(room), isTrue);
+      await markChatRead(room, l10n: l10n);
+      await eventually(
+        'the server counts nothing unread for carol',
+        () => room.notificationCount == 0 && !room.isUnread,
+      );
+    });
+  });
+
   // Reported in 1.1.17: notifications stayed after the chat was read, and
   // old ones came back 20 to 30 minutes after the messages were read and
   // answered. Pushes can come late, so a push is only shown while its

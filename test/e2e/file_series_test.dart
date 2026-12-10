@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Several photos picked at once go as a series, with one message, and
-// show as one stack with the first photo on top.
+// show as one item: a grid of up to four, "+N" for the rest.
 library;
 
 import 'dart:typed_data';
@@ -221,6 +221,21 @@ void main() {
         shown.any((e) => e.eventId == ids[2] || e.eventId == ids[3]),
         isFalse,
       );
+    });
+
+    test('six photos show as one grid of four with "+2"', () async {
+      // Tor Helge sends six photos from a trip; Bob should see at once
+      // that there are more than one
+      final sent = ['seks1', 'seks2', 'seks3', 'seks4', 'seks5', 'seks6'];
+      await sendTogether([for (final n in sent) '$n.png'], 'Frå turen');
+      await bobSees('seks6.png');
+
+      final (shown, stacks) = bobsList();
+      expect(names(shown.take(1)), ['seks1.png']);
+      final stack = GruppechatPhotoStacks.photosOf(stacks, shown.first);
+      expect(names(stack), [for (final n in sent) '$n.png']);
+      expect(photoGridRows(stack.length), [2, 2]);
+      expect(photoGridMore(stack.length), 2);
     });
 
     test('a message in between splits a series in two stacks', () async {

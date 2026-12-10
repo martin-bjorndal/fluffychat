@@ -323,6 +323,26 @@ void main() {
       expect(GroupState(reader).avatarOf(bob), Uri.parse(picture));
     });
 
+    test('a picture in one chat is kept apart from the group picture', () {
+      const chat = '!spill:example.org';
+      final reader = FakeStateReader()
+        ..set(GruppechatEventTypes.avatar, chatAvatarStateKey(chat, bob), {
+          'url': picture,
+        }, sender: alice)
+        ..set(GruppechatEventTypes.avatar, chatAvatarStateKey(chat, alice), {
+          'url': 'https://example.org/picture.png',
+        });
+      final state = GroupState(reader);
+      expect(state.chatAvatarOf(chat, bob), Uri.parse(picture));
+      expect(state.avatarOf(bob), isNull);
+      expect(state.chatAvatarOf('!other:example.org', bob), isNull);
+      expect(state.chatAvatarOf(chat, alice), isNull, reason: 'not mxc');
+      reader.set(GruppechatEventTypes.nicknameLock, bob, {
+        'locked': true,
+      }, sender: bob);
+      expect(state.chatAvatarOf(chat, bob), isNull, reason: 'locked');
+    });
+
     test('everyone may set them once the group is set up', () {
       expect(groupEventPowerLevels[GruppechatEventTypes.avatar], 0);
       expect(GruppechatEventTypes.all, contains(GruppechatEventTypes.avatar));

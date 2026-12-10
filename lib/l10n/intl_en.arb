@@ -3758,6 +3758,62 @@
             }
         }
     },
+    "gruppechatPictureInChannel": "Picture in this channel",
+    "@gruppechatPictureInChannel": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "gruppechatChannelPictureDescription": "Everyone sees this picture instead of {name}'s, but only in this channel. Their picture in the group and their profile stay as they are.",
+    "@gruppechatChannelPictureDescription": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatGaveChatPicture": "{name} gave {user} a new picture in this channel",
+    "@gruppechatGaveChatPicture": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "user": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatRemovedChatPicture": "{name} removed {user}'s picture in this channel",
+    "@gruppechatRemovedChatPicture": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "user": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatTookChatPicture": "{name} changed their picture in this channel",
+    "@gruppechatTookChatPicture": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatDroppedChatPicture": "{name} removed their own picture in this channel",
+    "@gruppechatDroppedChatPicture": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
     "gruppechatKickFromGroupDescription": "They are kicked out of the group and all its channels, but not banned.",
     "@gruppechatKickFromGroupDescription": {},
     "gruppechatBanFromGroupDescription": "They are banned from the group and all its channels, and can't come back until they are unbanned.",
@@ -3911,6 +3967,14 @@
     "@gruppechatAvatarRingGlitter": {},
     "gruppechatAvatarRingChristmas": "Christmas ring",
     "@gruppechatAvatarRingChristmas": {},
+    "gruppechatUserTitle": "Title",
+    "@gruppechatUserTitle": {},
+    "gruppechatUserTitleDescription": "A title after your name in the chats, like “Subsea Specialist”. Everyone sees it, though others may take up to an hour to see a change.",
+    "@gruppechatUserTitleDescription": {},
+    "gruppechatUserTitleHint": "Your title",
+    "@gruppechatUserTitleHint": {},
+    "gruppechatUserTitleRemove": "Remove title",
+    "@gruppechatUserTitleRemove": {},
     "gruppechatSentAGif": "🖼️ {username} sent a GIF",
     "@gruppechatSentAGif": {
         "type": "String",
@@ -3956,5 +4020,23 @@
         "placeholders": {"reaction": {"type": "String"}, "count": {"type": "int"}}
     },
     "gruppechatWhoReacted": "See who reacted",
-    "@gruppechatWhoReacted": {}
+    "@gruppechatWhoReacted": {},
+    "gruppechatPictureCount": "{count, plural, =1{1 picture} other{{count} pictures}}",
+    "@gruppechatPictureCount": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "gruppechatMorePictures": "{count, plural, =1{1 more picture} other{{count} more pictures}}",
+    "@gruppechatMorePictures": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    }
 }

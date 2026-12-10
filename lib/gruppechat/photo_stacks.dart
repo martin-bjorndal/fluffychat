@@ -2,13 +2,20 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Photos sent together (a series, lib/gruppechat/file_series.dart) show in
-// the chat as one stack: the first photo on top, the others lying under it
-// and sticking out a little.
+// Photos sent together (a series, lib/gruppechat/file_series.dart) make one
+// item in the chat, a "stack" with the first photo on top, which carries the
+// message. It is drawn as a grid of up to four photos, "+N" for the rest.
 
-import 'package:fluffychat/config/app_config.dart';
+import 'dart:math';
+
+import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/file_series.dart';
-import 'package:fluffychat/widgets/mxc_image.dart';
+import 'package:fluffychat/gruppechat/gifs.dart';
+import 'package:fluffychat/gruppechat/image_size.dart';
+import 'package:fluffychat/gruppechat/matrix_group.dart';
+import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/chat/events/image_bubble.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -132,93 +139,141 @@ class GruppechatPhotoStacks extends InheritedWidget {
   bool updateShouldNotify(GruppechatPhotoStacks oldWidget) => true;
 }
 
-/// The photo on top ([child]) with the next ones of [photos] lying under it,
-/// their edges sticking out above and to the right, and how many there are.
-class GruppechatPhotoStack extends StatelessWidget {
+/// The most tiles the grid of photos sent together has.
+const photoGridMaxTiles = 4;
+
+/// Tiles per row of the grid that shows [count] photos sent together:
+/// two side by side, three as one wide over two, four or more as two by two.
+List<int> photoGridRows(int count) => switch (count) {
+  <= 2 => [count],
+  3 => [1, 2],
+  _ => [2, 2],
+};
+
+/// How many of [count] photos get no tile in the grid; the last tile shows
+/// them as "+N".
+int photoGridMore(int count) => max(0, count - photoGridMaxTiles);
+
+/// The photos of a stack as one grid, as wide as a single photo, with "+N"
+/// on the last tile when there are more than four. Tapping a tile opens
+/// that photo ([onOpen]). The message goes under it, in the [ImageBubble]
+/// of the first photo that this grid is the picture of.
+class GruppechatPhotoGrid extends StatelessWidget {
+  /// In the order they were sent, as the chat got them (not edits).
   final List<Event> photos;
-  final double width;
-  final double height;
-  final Widget child;
+  final BorderRadius borderRadius;
+  final void Function(Event photo) onOpen;
 
-  static const step = 6.0;
+  static const gap = 2.0;
+  static const oneRowHeight = 160.0;
 
-  const GruppechatPhotoStack({
+  const GruppechatPhotoGrid({
     required this.photos,
-    required this.width,
-    required this.height,
-    required this.child,
+    required this.borderRadius,
+    required this.onOpen,
     super.key,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final under = photos.skip(1).take(2).toList();
-    final shift = step * under.length;
-    final radius = BorderRadius.circular(AppConfig.borderRadius);
-    return Stack(
-      children: [
-        // The lowest first, so the next photo lies over it
-        for (final (i, photo) in under.indexed.toList().reversed)
-          Positioned(
-            left: step * (i + 1),
-            top: shift - step * (i + 1),
-            width: width,
-            height: height,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                border: Border.all(color: theme.dividerColor),
-              ),
-              child: ClipRRect(
-                borderRadius: radius,
-                child: ColoredBox(
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  child: MxcImage(
-                    cacheKey: photo.transactionId ?? photo.eventId,
-                    cacheName: photo.room.id,
-                    event: photo,
-                    width: width,
-                    height: height,
-                    fit: BoxFit.cover,
-                    isThumbnail: true,
+    final l10n = L10n.of(context);
+    final rows = photoGridRows(photos.length);
+    final more = photoGridMore(photos.length);
+    final rowHeight = rows.length == 1
+        ? oneRowHeight
+        : (photoWidth - gap * (rows.length - 1)) / rows.length;
+
+    // All photos of a stack are from one sender
+    final sender = photos.first.senderFromMemoryOrFallback.groupDisplayname(
+      i18n: MatrixLocals(l10n),
+    );
+
+    Widget tile(int i, double width) {
+      final photo = photos[i];
+      final label = gruppechatImageLabel(
+        l10n: l10n,
+        event: photo,
+        sender: sender,
+        isGif: photo.isGif,
+        // The message is read under the grid, not with the first photo
+        captionShown: i == 0,
+      );
+      final isLast = more > 0 && i == photoGridMaxTiles - 1;
+      return Semantics(
+        image: true,
+        button: true,
+        label: isLast ? '$label, ${l10n.gruppechatMorePictures(more)}' : label,
+        onTap: () => onOpen(photo),
+        excludeSemantics: true,
+        child: Stack(
+          children: [
+            ImageBubble(
+              photo,
+              width: width,
+              height: rowHeight,
+              fit: BoxFit.cover,
+              borderRadius: BorderRadius.zero,
+              onTap: () => onOpen(photo),
+            ),
+            if (isLast)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: Colors.black54,
+                    child: Center(
+                      // Large text settings still fit in the tile
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '+$more',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        Padding(
-          padding: EdgeInsets.only(top: shift, right: shift),
-          child: child,
+          ],
         ),
-        Positioned(
-          top: shift + 8,
-          right: shift + 8,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.black54,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
+      );
+    }
+
+    var next = 0;
+    return Semantics(
+      container: true,
+      label: l10n.gruppechatPictureCount(photos.length),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          border: Border.all(color: theme.dividerColor),
+        ),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: SizedBox(
+            width: photoWidth,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
-              spacing: 4,
+              spacing: gap,
               children: [
-                const Icon(
-                  Icons.photo_library_outlined,
-                  size: 14,
-                  color: Colors.white,
-                ),
-                Text(
-                  '${photos.length}',
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                ),
+                for (final count in rows)
+                  Row(
+                    spacing: gap,
+                    children: [
+                      for (var j = 0; j < count; j++)
+                        tile(next++, (photoWidth - gap * (count - 1)) / count),
+                    ],
+                  ),
               ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

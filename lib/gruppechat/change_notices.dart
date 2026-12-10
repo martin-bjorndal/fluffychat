@@ -30,7 +30,11 @@ enum GroupChange {
   chatBackground('chat_background'),
   chatColor('chat_color'),
   nickname('nickname'),
-  avatar('avatar');
+  avatar('avatar'),
+
+  /// A picture in one channel only. Its own kind, so versions that don't
+  /// know it skip the line instead of saying it is the group picture.
+  chatAvatar('chat_avatar');
 
   final String key;
   const GroupChange(this.key);
@@ -143,6 +147,29 @@ Future<bool> changeGroupAvatar(
   return true;
 }
 
+/// Gives [userId] the picture [url] in [chat], one of [group]'s channels,
+/// or with null removes the one they have there, as the member menu's
+/// «Picture in this channel» does, and says so in [chat]. Same rules as
+/// [changeGroupAvatar]. Returns whether it changed.
+Future<bool> changeChatAvatar(
+  GruppechatGroup group,
+  Room chat,
+  String userId,
+  Uri? url,
+) async {
+  if (chat.id == group.space.id) return false;
+  if (!mayChangeGroupAvatar(group, userId)) return false;
+  if (group.state.chatAvatarOf(chat.id, userId) == url) return false;
+  await group.setMemberChatAvatar(chat, userId, url);
+  await announceGroupChange(
+    chat,
+    GroupChange.chatAvatar,
+    userId: userId,
+    removed: url == null,
+  );
+  return true;
+}
+
 /// [group]'s background, or with [channel] that channel's own.
 GroupBackground? groupBackgroundOf(GruppechatGroup group, Room? channel) =>
     channel == null
@@ -195,7 +222,9 @@ const int gruppechatMaxNicknameLength = 64;
   final change = GroupChange.fromKey(event.content['kind']);
   if (change == null) return null;
   final user = event.content.tryGet<String>('user');
-  if ((change == GroupChange.nickname || change == GroupChange.avatar) &&
+  if ((change == GroupChange.nickname ||
+          change == GroupChange.avatar ||
+          change == GroupChange.chatAvatar) &&
       user == null) {
     return null;
   }
@@ -270,18 +299,25 @@ String? groupChangeText(Event event, L10n l10n) {
       return nickname == null
           ? l10n.gruppechatRemovedNickname(name, user)
           : l10n.gruppechatGaveNickname(name, user, nickname);
-    case GroupChange.avatar:
+    case GroupChange.avatar || GroupChange.chatAvatar:
       final removed = event.content['removed'] == true;
+      final inChat = change == GroupChange.chatAvatar;
       if (userId == event.senderId) {
-        return removed
-            ? l10n.gruppechatDroppedGroupPicture(name)
-            : l10n.gruppechatTookGroupPicture(name);
+        return switch ((inChat, removed)) {
+          (false, true) => l10n.gruppechatDroppedGroupPicture(name),
+          (false, false) => l10n.gruppechatTookGroupPicture(name),
+          (true, true) => l10n.gruppechatDroppedChatPicture(name),
+          (true, false) => l10n.gruppechatTookChatPicture(name),
+        };
       }
       final user = event.room
           .unsafeGetUserFromMemoryOrFallback(userId!)
           .calcDisplayname();
-      return removed
-          ? l10n.gruppechatRemovedGroupPicture(name, user)
-          : l10n.gruppechatGaveGroupPicture(name, user);
+      return switch ((inChat, removed)) {
+        (false, true) => l10n.gruppechatRemovedGroupPicture(name, user),
+        (false, false) => l10n.gruppechatGaveGroupPicture(name, user),
+        (true, true) => l10n.gruppechatRemovedChatPicture(name, user),
+        (true, false) => l10n.gruppechatGaveChatPicture(name, user),
+      };
   }
 }

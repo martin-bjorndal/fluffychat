@@ -62,7 +62,14 @@ class MessageContent extends StatelessWidget {
             if (event.redacted) continue textmessage;
             // Gruppechat: portrait photos as wide as landscape ones
             final (:width, :height, :fit) = imageBubbleSize(event);
-            final image = ImageBubble(
+            // Gruppechat: photos sent together show as one grid
+            final stack = GruppechatPhotoStacks.of(context, event);
+            void open(Event photo) => showDialog(
+              context: context,
+              builder: (_) =>
+                  ImageViewer(photo, timeline: timeline, outerContext: context),
+            );
+            return ImageBubble(
               event,
               width: width,
               height: height,
@@ -70,23 +77,14 @@ class MessageContent extends StatelessWidget {
               borderRadius: borderRadius,
               timeline: timeline,
               textColor: textColor,
-              onTap: () => showDialog(
-                context: context,
-                builder: (_) => ImageViewer(
-                  event,
-                  timeline: timeline,
-                  outerContext: context,
-                ),
-              ),
-            );
-            // Gruppechat: photos sent together lie in a stack
-            final stack = GruppechatPhotoStacks.of(context, event);
-            if (stack.length < 2) return image;
-            return GruppechatPhotoStack(
-              photos: stack,
-              width: width,
-              height: height,
-              child: image,
+              onTap: () => open(event),
+              gruppechatPicture: stack.length < 2
+                  ? null
+                  : (borderRadius) => GruppechatPhotoGrid(
+                      photos: stack,
+                      borderRadius: borderRadius,
+                      onOpen: open,
+                    ),
             );
           case CuteEventContent.eventType:
             return CuteContent(event);

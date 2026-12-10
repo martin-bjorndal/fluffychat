@@ -17,6 +17,7 @@ import 'package:fluffychat/gruppechat/matrix_group.dart';
 import 'package:fluffychat/gruppechat/message_actions.dart';
 import 'package:fluffychat/gruppechat/message_lifetime.dart';
 import 'package:fluffychat/gruppechat/swipe_back.dart';
+import 'package:fluffychat/gruppechat/user_titles.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -419,8 +420,15 @@ class Message extends StatelessWidget {
                                                 constraints: BoxConstraints(
                                                   maxWidth: 200,
                                                 ),
-                                                child: Text(
-                                                  displayname,
+                                                // Gruppechat: their title after
+                                                // the name (lib/gruppechat/
+                                                // user_titles.dart)
+                                                child: SenderNameWithTitle(
+                                                  client: event.room.client,
+                                                  userId: event.senderId,
+                                                  showTitle:
+                                                      !event.room.isDirectChat,
+                                                  name: displayname,
                                                   style: TextStyle(
                                                     fontWeight: FontWeight.bold,
                                                     color:
@@ -441,9 +449,6 @@ class Message extends StatelessWidget {
                                                         ? null
                                                         : wallpaperTextShadow,
                                                   ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                             ),

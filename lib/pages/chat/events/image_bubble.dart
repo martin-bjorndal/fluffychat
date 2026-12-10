@@ -34,6 +34,11 @@ class ImageBubble extends StatelessWidget {
   final BorderRadius? borderRadius;
   final Timeline? timeline;
 
+  /// Gruppechat: in place of the picture, e.g. the grid of photos sent
+  /// together (lib/gruppechat/photo_stacks.dart), given the bubble's corners.
+  /// It handles its own taps; [onTap] isn't used then.
+  final Widget Function(BorderRadius borderRadius)? gruppechatPicture;
+
   const ImageBubble(
     this.event, {
     this.tapToView = true,
@@ -48,6 +53,7 @@ class ImageBubble extends StatelessWidget {
     this.timeline,
     this.textColor,
     this.linkColor,
+    this.gruppechatPicture,
     super.key,
   });
 
@@ -72,75 +78,78 @@ class ImageBubble extends StatelessWidget {
       mainAxisSize: .min,
       spacing: 8,
       children: [
-        Material(
-          color: Colors.transparent,
-          clipBehavior: Clip.hardEdge,
-          shape: RoundedRectangleBorder(
-            borderRadius: borderRadius,
-            side: BorderSide(
-              color: event.messageType == MessageTypes.Sticker
-                  ? Colors.transparent
-                  : theme.dividerColor,
-            ),
-          ),
-          // Gruppechat: a text alternative for screen readers
-          // (lib/gruppechat/accessibility.dart)
-          child: Semantics(
-            container: true,
-            image: true,
-            button: onTap != null,
-            label: gruppechatImageLabel(
-              l10n: L10n.of(context),
-              event: event,
-              sender: event.senderFromMemoryOrFallback.groupDisplayname(
-                i18n: MatrixLocals(L10n.of(context)),
-              ),
-              isGif: event.isGif,
-              captionShown: fileDescription != null && textColor != null,
-            ),
-            child: InkWell(
-              onTap: onTap,
+        if (gruppechatPicture != null)
+          gruppechatPicture!(borderRadius)
+        else
+          Material(
+            color: Colors.transparent,
+            clipBehavior: Clip.hardEdge,
+            shape: RoundedRectangleBorder(
               borderRadius: borderRadius,
-              child: ExcludeSemantics(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Hero(
-                      tag: event.eventId,
-                      child: AppSettings.showThumbnailsInTimeline.value
-                          ? MxcImage(
-                              cacheKey: event.transactionId ?? event.eventId,
-                              cacheName: event.room.id,
-                              event: event,
-                              width: width,
-                              height: height,
-                              fit: fit,
-                              animated: animated,
-                              // Gruppechat: GIFs play, their thumbnail is still
-                              isThumbnail: thumbnailOnly && !event.isGif,
-                              placeholder:
-                                  event.messageType == MessageTypes.Sticker
-                                  ? null
-                                  : (_) => _ImageBubblePlaceholder(
-                                      event: event,
-                                      width: width,
-                                      height: height,
-                                      fit: fit,
-                                    ),
-                            )
-                          : _ImageBubblePlaceholder(
-                              event: event,
-                              width: width,
-                              height: height,
-                              fit: fit,
-                            ),
-                    ),
-                  ],
+              side: BorderSide(
+                color: event.messageType == MessageTypes.Sticker
+                    ? Colors.transparent
+                    : theme.dividerColor,
+              ),
+            ),
+            // Gruppechat: a text alternative for screen readers
+            // (lib/gruppechat/accessibility.dart)
+            child: Semantics(
+              container: true,
+              image: true,
+              button: onTap != null,
+              label: gruppechatImageLabel(
+                l10n: L10n.of(context),
+                event: event,
+                sender: event.senderFromMemoryOrFallback.groupDisplayname(
+                  i18n: MatrixLocals(L10n.of(context)),
+                ),
+                isGif: event.isGif,
+                captionShown: fileDescription != null && textColor != null,
+              ),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: borderRadius,
+                child: ExcludeSemantics(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Hero(
+                        tag: event.eventId,
+                        child: AppSettings.showThumbnailsInTimeline.value
+                            ? MxcImage(
+                                cacheKey: event.transactionId ?? event.eventId,
+                                cacheName: event.room.id,
+                                event: event,
+                                width: width,
+                                height: height,
+                                fit: fit,
+                                animated: animated,
+                                // Gruppechat: GIFs play, their thumbnail is still
+                                isThumbnail: thumbnailOnly && !event.isGif,
+                                placeholder:
+                                    event.messageType == MessageTypes.Sticker
+                                    ? null
+                                    : (_) => _ImageBubblePlaceholder(
+                                        event: event,
+                                        width: width,
+                                        height: height,
+                                        fit: fit,
+                                      ),
+                              )
+                            : _ImageBubblePlaceholder(
+                                event: event,
+                                width: width,
+                                height: height,
+                                fit: fit,
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         if (fileDescription != null && textColor != null)
           SizedBox(
             width: width,
