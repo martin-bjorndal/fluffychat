@@ -112,9 +112,13 @@ class _GruppechatSpoilerState extends State<GruppechatSpoiler> {
     final color = widget.textColor;
     void toggle() => setState(() => _open = !_open);
     if (_open) {
+      // A node of its own with the tap: inside the message's, which selects
+      // the message when tapped, a tap in the web app went to that instead
       return Semantics(
+        container: true,
         button: true,
         hint: l10n.gruppechatSpoilerTapToHide,
+        onTap: toggle,
         child: GestureDetector(
           key: const Key('spoiler_open'),
           behavior: HitTestBehavior.opaque,
@@ -137,8 +141,10 @@ class _GruppechatSpoilerState extends State<GruppechatSpoiler> {
         ? l10n.gruppechatSpoiler
         : l10n.gruppechatSpoilerWithReason(reason);
     return Semantics(
+      container: true,
       button: true,
       label: '$label. ${l10n.gruppechatSpoilerTapToRead}',
+      onTap: toggle,
       excludeSemantics: true,
       child: Material(
         key: const Key('spoiler_closed'),
