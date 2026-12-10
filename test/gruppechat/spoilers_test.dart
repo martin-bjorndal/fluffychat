@@ -194,4 +194,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(picked, (effect: null, spoiler: true));
   });
+
+  // A long press on the send button itself, as on a phone: its «Send» tooltip
+  // took the press, so «Send som spoiler» never came up (1.1.58)
+  testWidgets(
+    'a long press on the send button opens «Send som spoiler»',
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+    (tester) async {
+      var sent = 0;
+      GruppechatSendStyle? picked;
+      await tester.pumpWidget(
+        app(
+          Center(
+            child: Builder(
+              builder: (context) => GruppechatSendButton(
+                onSend: () => sent++,
+                onSendStyle: () async =>
+                    picked = await gruppechatPickSendStyle(context),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(const Key('send_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Send som spoiler'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('send_as_spoiler')));
+      await tester.pumpAndSettle();
+      expect(picked, (effect: null, spoiler: true));
+      expect(sent, 0);
+      // A tap still just sends
+      await tester.tap(find.byKey(const Key('send_button')));
+      await tester.pumpAndSettle();
+      expect(sent, 1);
+      // A screen reader names it and has the long press too
+      final semantics = tester.ensureSemantics();
+      picked = null;
+      tester.semantics.longPress(find.semantics.byLabel('Send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send som spoiler'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('send_as_spoiler')));
+      await tester.pumpAndSettle();
+      expect(picked, (effect: null, spoiler: true));
+      tester.semantics.tap(find.semantics.byLabel('Send'));
+      await tester.pumpAndSettle();
+      expect(sent, 2);
+      semantics.dispose();
+    },
+  );
 }

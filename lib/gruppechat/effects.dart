@@ -721,6 +721,58 @@ class _EmojiPainter extends CustomPainter {
   bool shouldRepaint(_EmojiPainter old) => true;
 }
 
+/// The send button in the chat: a tap sends, and a long press (a right
+/// click with a mouse) asks how to send ([gruppechatPickSendStyle]).
+class GruppechatSendButton extends StatelessWidget {
+  final VoidCallback onSend;
+  final VoidCallback onSendStyle;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
+
+  const GruppechatSendButton({
+    required this.onSend,
+    required this.onSendStyle,
+    this.backgroundColor,
+    this.foregroundColor,
+    super.key,
+  });
+
+  // The tooltip sits outside: as the button's own tooltip it took the long
+  // press on a phone, so the long press never got here (1.1.58). The name
+  // and the long press for screen readers are set here instead.
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Tooltip(
+      message: l10n.send,
+      excludeFromSemantics: true,
+      // One node for screen readers: a button named «Send» that sends, with
+      // the long press too
+      child: Semantics(
+        button: true,
+        label: l10n.send,
+        onTap: onSend,
+        onLongPress: onSendStyle,
+        onLongPressHint: l10n.gruppechatSendHow,
+        excludeSemantics: true,
+        child: GestureDetector(
+          onLongPress: onSendStyle,
+          onSecondaryTap: onSendStyle,
+          child: IconButton(
+            key: const Key('send_button'),
+            onPressed: onSend,
+            style: IconButton.styleFrom(
+              backgroundColor: backgroundColor,
+              foregroundColor: foregroundColor,
+            ),
+            icon: const Icon(Icons.send_outlined),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// How the long press on the send button sends a message: with an effect,
 /// or (never both) as a spoiler (lib/gruppechat/spoilers.dart).
 typedef GruppechatSendStyle = ({GruppechatEffect? effect, bool spoiler});
@@ -731,14 +783,18 @@ Future<GruppechatSendStyle?> gruppechatPickSendStyle(BuildContext context) {
   final l10n = L10n.of(context);
   return showModalBottomSheet<GruppechatSendStyle>(
     context: context,
-    // Scrolls when the effects don't fit, as on a small phone
+    // As tall as its choices, and scrolls when they don't fit, as on a small
+    // phone; by default a sheet stops at half the screen, which cut the last
+    // effect off
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) => SafeArea(
       child: ListView(
         shrinkWrap: true,
         children: [
           ListTile(
             title: Text(
-              l10n.gruppechatSendWithEffect,
+              l10n.gruppechatSendHow,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),

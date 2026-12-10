@@ -5,6 +5,7 @@
 
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/gruppechat/effects.dart';
 import 'package:fluffychat/gruppechat/gallery_button.dart';
 import 'package:fluffychat/gruppechat/voice_menu.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -439,21 +440,13 @@ class ChatInputRow extends StatelessWidget {
                               ),
                             ),
                           )
-                        // Gruppechat: a long press sends with an effect
-                        // (lib/gruppechat/effects.dart)
-                        : GestureDetector(
-                            onLongPress: controller.sendWithEffectAction,
-                            onSecondaryTap: controller.sendWithEffectAction,
-                            child: IconButton(
-                              key: Key('send_button'),
-                              tooltip: L10n.of(context).send,
-                              onPressed: controller.send,
-                              style: IconButton.styleFrom(
-                                backgroundColor: theme.bubbleColor,
-                                foregroundColor: theme.onBubbleColor,
-                              ),
-                              icon: const Icon(Icons.send_outlined),
-                            ),
+                        // Gruppechat: a long press sends as a spoiler or
+                        // with an effect (lib/gruppechat/effects.dart)
+                        : GruppechatSendButton(
+                            onSend: controller.send,
+                            onSendStyle: controller.sendWithEffectAction,
+                            backgroundColor: theme.bubbleColor,
+                            foregroundColor: theme.onBubbleColor,
                           ),
                   ),
                 ],

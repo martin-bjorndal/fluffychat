@@ -4067,6 +4067,8 @@
             }
         }
     },
+    "gruppechatSendHow": "Send som spoiler eller med effekt",
+    "@gruppechatSendHow": {},
     "gruppechatSendAsSpoiler": "Send som spoiler",
     "@gruppechatSendAsSpoiler": {},
     "gruppechatSpoiler": "Spoiler",
