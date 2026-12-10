@@ -12,7 +12,6 @@
 // is a second field; the colour field stays as it was, so a 1.1.45 app
 // still shows a plain ring in that colour (red for Christmas).
 
-import 'dart:async';
 import 'dart:math';
 
 import 'package:fluffychat/l10n/l10n.dart';
@@ -24,6 +23,7 @@ import 'package:matrix/matrix.dart';
 import 'background_picker.dart';
 import 'chat_colors.dart';
 import 'effects.dart';
+import 'profile_fields.dart';
 
 /// The profile field with the ring's colour, as an ARGB int.
 const avatarRingField = 'no.gruppechat.avatar_ring';
@@ -41,8 +41,15 @@ const avatarRingMaxAge = Duration(hours: 1);
 /// hiding the ring for the whole [avatarRingMaxAge].
 const avatarRingRetryAfter = Duration(seconds: 30);
 
+/// The rings looked up, kept for [avatarRingMaxAge].
+final _rings = ProfileFieldCache<AvatarRingLook>(
+  lookUp: _lookUp,
+  maxAge: avatarRingMaxAge,
+  retryAfter: avatarRingRetryAfter,
+);
+
 /// Bumped when a looked-up ring has changed, so avatars on screen look again.
-final avatarRingChanges = ValueNotifier<int>(0);
+ValueNotifier<int> get avatarRingChanges => _rings.changes;
 
 enum AvatarRingKind { plain, glitter, christmas }
 
@@ -73,25 +80,9 @@ class AvatarRingLook {
   String toString() => 'AvatarRingLook($color, ${kind.name})';
 }
 
-final _lookups = Expando<Map<String, _Lookup>>();
-
-class _Lookup {
-  final DateTime at = DateTime.now();
-  final Future<AvatarRingLook?> look;
-
-  /// The ring once looked up, or until then what was known before.
-  AvatarRingLook? known;
-  bool failed = false;
-  _Lookup(this.look, this.known);
-
-  bool get stale =>
-      DateTime.now().difference(at) >
-      (failed ? avatarRingRetryAfter : avatarRingMaxAge);
-}
-
 /// The ring of [userId] as last looked up, or null.
 AvatarRingLook? knownAvatarRing(Client client, String userId) =>
-    _lookups[client]?[userId]?.known;
+    _rings.known(client, userId);
 
 /// The ring [userId] has chosen, or null for none (or when it can't be
 /// looked up). Kept in memory, so a screen full of someone's avatars asks the
@@ -103,28 +94,7 @@ Future<AvatarRingLook?> avatarRingLook(
   Client client,
   String userId, {
   bool fresh = false,
-}) {
-  final lookups = _lookups[client] ??= {};
-  final before = lookups[userId];
-  if (!fresh && before != null && !before.stale) return before.look;
-  final completer = Completer<AvatarRingLook?>();
-  final lookup = lookups[userId] = _Lookup(completer.future, before?.known);
-  _lookUp(client, userId).then((result) {
-    final (look, failed) = result;
-    final earlier = lookup.known;
-    lookup.failed = failed;
-    // Without an answer, keep showing what was known
-    if (!failed) lookup.known = look;
-    completer.complete(lookup.known);
-    if (before != null && lookup.known != earlier) avatarRingChanges.value++;
-  });
-  return lookup.look;
-}
-
-/// Whether [e] is no answer about the field at all, like any error that
-/// isn't the server's: asked too often.
-bool _noAnswer(Object e) =>
-    e is! MatrixException || e.error == MatrixError.M_LIMIT_EXCEEDED;
+}) => _rings.get(client, userId, fresh: fresh);
 
 /// The ring, and whether the lookup failed without an answer.
 Future<(AvatarRingLook?, bool)> _lookUp(Client client, String userId) async {
@@ -134,7 +104,7 @@ Future<(AvatarRingLook?, bool)> _lookUp(Client client, String userId) async {
       await client.getProfileField(userId, avatarRingField),
     );
   } catch (e) {
-    if (_noAnswer(e)) {
+    if (profileFieldNoAnswer(e)) {
       Logs().d('Could not look up the avatar ring of $userId', e);
       return (null, true);
     }
@@ -158,7 +128,7 @@ Future<(AvatarRingLook?, bool)> _lookUp(Client client, String userId) async {
       final kind => (AvatarRingLook(color, kind), false),
     };
   } catch (e) {
-    if (_noAnswer(e)) {
+    if (profileFieldNoAnswer(e)) {
       Logs().d('Could not look up the avatar ring of $userId', e);
       return (null, true);
     }
@@ -180,18 +150,6 @@ AvatarRingKind avatarRingKindFromProfile(Map<String, Object?> fields) {
   return AvatarRingKind.values.asNameMap()[value] ?? AvatarRingKind.plain;
 }
 
-Future<void> _deleteField(Client client, String field) async {
-  try {
-    await client.deleteProfileField(client.userID!, field);
-  } on MatrixException catch (e) {
-    // Not there: nothing to delete
-    if (e.error != MatrixError.M_NOT_FOUND) rethrow;
-  }
-}
-
-Future<void> _setField(Client client, String field, Object value) =>
-    client.setProfileField(client.userID!, field, {field: value});
-
 /// Gives your own picture the ring [look], or takes it away with null,
 /// unless it already has that ring ([current]).
 ///
@@ -205,13 +163,13 @@ Future<void> changeAvatarRing(
 ) async {
   if (look == current) return;
   if (look == null) {
-    await _deleteField(client, avatarRingField);
-    await _deleteField(client, avatarRingStyleField);
+    await deleteOwnProfileField(client, avatarRingField);
+    await deleteOwnProfileField(client, avatarRingStyleField);
   } else {
-    await _deleteField(client, avatarRingStyleField);
-    await _setField(client, avatarRingField, look.color.toARGB32());
+    await deleteOwnProfileField(client, avatarRingStyleField);
+    await setOwnProfileField(client, avatarRingField, look.color.toARGB32());
     if (look.kind != AvatarRingKind.plain) {
-      await _setField(client, avatarRingStyleField, look.kind.name);
+      await setOwnProfileField(client, avatarRingStyleField, look.kind.name);
     }
   }
   // Your own avatars change at once

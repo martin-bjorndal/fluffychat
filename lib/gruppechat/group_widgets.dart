@@ -631,19 +631,30 @@ enum _GroupPictureAction { camera, gallery, remove }
 /// Lets anyone who may give [user] a picture in the group: one taken or
 /// picked and cropped, which everyone in the group sees instead of their
 /// own, without touching their profile. Or removes the one they have.
+/// With [chat], one of the group's channels, the picture holds only there.
 Future<void> showGroupAvatarDialog({
   required BuildContext context,
   required GruppechatGroup group,
   required User user,
+  Room? chat,
 }) async {
   if (await _showIfLockedForMe(context, group, user)) return;
   if (!context.mounted) return;
   final l10n = L10n.of(context);
-  final hasPicture = group.state.avatarOf(user.id) != null;
+  final hasPicture =
+      (chat == null
+          ? group.state.avatarOf(user.id)
+          : group.state.chatAvatarOf(chat.id, user.id)) !=
+      null;
+  Future<void> change(Uri? url) => chat == null
+      ? changeGroupAvatar(group, user.id, url, from: user.room)
+      : changeChatAvatar(group, chat, user.id, url);
   final picked = await showModalActionPopup<_GroupPictureAction>(
     context: context,
     title: l10n.gruppechatPictureFor(user.calcDisplayname()),
-    message: l10n.gruppechatPictureDescription(user.calcDisplayname()),
+    message: chat == null
+        ? l10n.gruppechatPictureDescription(user.calcDisplayname())
+        : l10n.gruppechatChannelPictureDescription(user.calcDisplayname()),
     cancelLabel: l10n.cancel,
     actions: [
       if (PlatformInfos.isMobile)
@@ -668,10 +679,7 @@ Future<void> showGroupAvatarDialog({
   );
   if (picked == null || !context.mounted) return;
   if (picked == _GroupPictureAction.remove) {
-    await showFutureLoadingDialog(
-      context: context,
-      future: () => changeGroupAvatar(group, user.id, null, from: user.room),
-    );
+    await showFutureLoadingDialog(context: context, future: () => change(null));
     return;
   }
   final Uint8List bytes;
@@ -694,7 +702,7 @@ Future<void> showGroupAvatarDialog({
         cropped.bytes,
         filename: cropped.name,
       );
-      await changeGroupAvatar(group, user.id, url, from: user.room);
+      await change(url);
     },
   );
 }

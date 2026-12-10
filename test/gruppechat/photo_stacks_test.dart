@@ -2,14 +2,17 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Photos sent together lie in one stack in the chat, the first on top, and
-// the arrow keys page through photos in the viewer. How the stack looks on
-// a phone can only be judged there.
+// Photos sent together make one item in the chat, shown as a grid of up to
+// four with "+N" for the rest, and the arrow keys page through photos in the
+// viewer. How the grid looks on a phone can only be judged there.
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/file_series.dart';
+import 'package:fluffychat/gruppechat/image_size.dart';
 import 'package:fluffychat/gruppechat/photo_stacks.dart';
 import 'package:fluffychat/gruppechat/viewer_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/chat/events/image_bubble.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/models/timeline_chunk.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/test_client.dart';
 
@@ -24,6 +28,8 @@ void main() {
   late Client client;
   late Room room;
   setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
     client = await prepareTestClient();
     room = Room(id: '!r:test', client: client);
   });
@@ -127,20 +133,72 @@ void main() {
     });
   });
 
-  group('GruppechatPhotoStack', () {
-    testWidgets('the stack is found also when its message was changed', (
+  group('the grid', () {
+    test('rows and "+N" for the number of photos', () {
+      expect(photoGridRows(2), [2]);
+      expect(photoGridRows(3), [1, 2]);
+      expect(photoGridRows(4), [2, 2]);
+      expect(photoGridRows(5), [2, 2]);
+      expect(photoGridRows(11), [2, 2]);
+      expect([2, 3, 4, 5, 11].map(photoGridMore), [0, 0, 0, 1, 7]);
+    });
+
+    Widget app(Widget child) => MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Scaffold(body: Center(child: child)),
+    );
+
+    testWidgets('six photos: four tiles, "+2" on the last, tap opens one', (
       tester,
     ) async {
-      final events = [
+      final photos = [
+        for (var i = 0; i < 6; i++)
+          photo('g$i', series: 'g', index: i, count: 6),
+      ];
+      final opened = <String>[];
+      await tester.pumpWidget(
+        app(
+          GruppechatPhotoGrid(
+            photos: photos,
+            borderRadius: BorderRadius.circular(8),
+            onOpen: (photo) => opened.add(photo.eventId),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(ImageBubble), findsNWidgets(4));
+      expect(find.text('+2'), findsOneWidget);
+      final grid = tester.getRect(find.byType(GruppechatPhotoGrid));
+      expect(grid.width, photoWidth);
+      expect(grid.height, photoWidth);
+
+      await tester.tap(find.byType(ImageBubble).at(2));
+      // Under the "+2" the fourth photo still opens
+      await tester.tap(find.text('+2'));
+      expect(opened, ['\$g2', '\$g3']);
+
+      // A screen reader hears how many there are, and the caption once
+      expect(find.bySemanticsLabel('6 pictures'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'2 more pictures$')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the grid is found also when its message was changed', (
+      tester,
+    ) async {
+      final stacks = <String, List<Event>>{};
+      stackPhotoSeries([
         photo('w2', series: 'w', index: 1, count: 2),
         photo('w1', series: 'w', index: 0, count: 2),
-      ];
-      final stacks = <String, List<Event>>{};
-      stackPhotoSeries(events, stacks);
+      ], stacks);
       // What the chat shows after a changed caption: another event, with
       // the edit's id and the same series
       final edited = photo('w1edit', series: 'w', index: 0, count: 2);
-
       late List<Event> found;
       await tester.pumpWidget(
         GruppechatPhotoStacks(
@@ -148,35 +206,70 @@ void main() {
           child: Builder(
             builder: (context) {
               found = GruppechatPhotoStacks.of(context, edited);
-              return MaterialApp(
-                home: Scaffold(
-                  body: Center(
-                    child: GruppechatPhotoStack(
-                      photos: found,
-                      width: 200,
-                      height: 150,
-                      child: const SizedBox(
-                        key: Key('top'),
-                        width: 200,
-                        height: 150,
-                      ),
-                    ),
-                  ),
-                ),
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(ids(found), ['w1', 'w2']);
+    });
+
+    testWidgets('the message shows once, under the grid', (tester) async {
+      final first = Event(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Image,
+          'body': 'Frå hytta',
+          'filename': 'h0.png',
+          gruppechatSeriesKey: {'id': 'h', 'index': 0, 'count': 2},
+        },
+        eventId: '\$h0',
+        senderId: '@alice:test',
+        originServerTs: DateTime(2026),
+        room: room,
+      );
+      final photos = [first, photo('h1', series: 'h', index: 1, count: 2)];
+      BorderRadius? givenCorners;
+      await tester.pumpWidget(
+        app(
+          ImageBubble(
+            first,
+            width: photoWidth,
+            textColor: Colors.black,
+            borderRadius: BorderRadius.circular(8),
+            gruppechatPicture: (borderRadius) {
+              givenCorners = borderRadius;
+              return GruppechatPhotoGrid(
+                photos: photos,
+                borderRadius: borderRadius,
+                onOpen: (_) {},
               );
             },
           ),
         ),
       );
-      await tester.pump();
-      expect(ids(found), ['w1', 'w2']);
-      // The count shows on the top photo
-      expect(find.text('2'), findsOneWidget);
-      // The next photo sticks out above and to the right of the top one
-      final top = tester.getRect(find.byKey(const Key('top')));
-      final stackRect = tester.getRect(find.byType(GruppechatPhotoStack));
-      expect(stackRect.top, lessThan(top.top));
-      expect(stackRect.right, greaterThan(top.right));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Square at the bottom, where the message goes
+      expect(givenCorners!.bottomLeft, Radius.zero);
+      expect(givenCorners!.topLeft, const Radius.circular(8));
+      // One picture (Hero) per photo, none for the bubble around them
+      expect(find.byType(Hero), findsNWidgets(2));
+      expect(find.text('Frå hytta'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('Frå hytta')).top,
+        greaterThan(tester.getRect(find.byType(GruppechatPhotoGrid)).bottom),
+      );
+      // The bubble and its two tiles, side by side
+      expect(find.byType(ImageBubble), findsNWidgets(3));
+      expect(
+        tester.getRect(find.byType(ImageBubble).at(1)).top,
+        tester.getRect(find.byType(ImageBubble).at(2)).top,
+      );
+      // The message isn't read out as part of the first photo
+      expect(find.bySemanticsLabel(RegExp('Frå hytta.*:')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(': Frå hytta')), findsNothing);
     });
   });
 

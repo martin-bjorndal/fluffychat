@@ -49,6 +49,13 @@ String? userIdFromStateKey(String stateKey) =>
     ? stateKey.substring(_userStateKeyPrefix.length)
     : null;
 
+/// State key for [userId]'s picture in one chat of a group, the room
+/// [chatId]: kept in the group's space next to their group picture, like a
+/// channel's own background. Versions that only know group pictures ask for
+/// exactly [userStateKey], so they never read it.
+String chatAvatarStateKey(String chatId, String userId) =>
+    '$chatId|${userStateKey(userId)}';
+
 /// Read access to the state of one room.
 abstract interface class GroupStateReader {
   Map<String, Object?>? content(String type, [String stateKey = '']);
@@ -520,8 +527,15 @@ class GroupState {
   /// The picture [userId] has in the group (an `mxc://` URI), which others
   /// may set, or null when they show their own. As with the nickname, a
   /// locked user keeps only a picture they set themselves.
-  Uri? avatarOf(String userId) {
-    final key = userStateKey(userId);
+  Uri? avatarOf(String userId) => _avatarAt(userStateKey(userId), userId);
+
+  /// The picture [userId] has in the chat [chatId] only, which shows there
+  /// instead of their group picture, or null when that chat has none. The
+  /// same nickname lock covers it.
+  Uri? chatAvatarOf(String chatId, String userId) =>
+      _avatarAt(chatAvatarStateKey(chatId, userId), userId);
+
+  Uri? _avatarAt(String key, String userId) {
     final url = _reader.content(GruppechatEventTypes.avatar, key)?['url'];
     if (url is! String) return null;
     final uri = Uri.tryParse(url.trim());

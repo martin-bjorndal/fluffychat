@@ -7,6 +7,7 @@ import 'package:async/async.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/avatar_ring.dart';
 import 'package:fluffychat/gruppechat/sign_up.dart';
+import 'package:fluffychat/gruppechat/user_titles.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -115,6 +116,9 @@ class SettingsView extends StatelessWidget {
                     // Gruppechat: a ring around your picture
                     // (lib/gruppechat/avatar_ring.dart)
                     if (profile != null) const AvatarRingButton(),
+                    // Gruppechat: a title after your name in the chat
+                    // (lib/gruppechat/user_titles.dart)
+                    if (profile != null) const UserTitleButton(),
                     const SizedBox(height: 8),
                   ],
                 );

@@ -402,6 +402,121 @@ void main() {
       );
       await groupOf(carol).setOwnNicknameLocked(false);
     });
+
+    test('a picture in one channel holds only there', () async {
+      final inGroup = groupOf(alice).state.avatarOf(carol.userID!);
+      expect(inGroup, isNotNull, reason: 'carol has a group picture by now');
+      // The test before unlocked her; bob has to have seen that
+      await eventually(
+        'bob sees that carol may be given pictures again',
+        () => !groupOf(bob).state.isNicknameLocked(carol.userID!),
+      );
+      final picture = await upload(bob, 150);
+      // The member menu's "Picture in this channel", opened in spill
+      expect(
+        await changeChatAvatar(
+          groupOf(bob),
+          channel(bob, 'spill'),
+          carol.userID!,
+          picture,
+        ),
+        isTrue,
+      );
+      await eventually(
+        'alice sees the picture in spill',
+        () => pictureIn(alice, 'spill', carol.userID!) == picture,
+      );
+      expect(
+        pictureIn(alice, 'general', carol.userID!),
+        inGroup,
+        reason: 'general keeps the group picture',
+      );
+      final line = await arrives(
+        aliceTimeline,
+        "bob's channel picture line",
+        (event) =>
+            event.type == gruppechatChangeType &&
+            event.senderId == bob.userID &&
+            event.content['kind'] == 'chat_avatar',
+      );
+      expect(
+        groupChangeText(line, l10n),
+        l10n.gruppechatGaveChatPicture(nameOf(bob), nameOf(carol)),
+      );
+
+      // Removing it brings the group picture back in spill
+      await changeChatAvatar(
+        groupOf(carol),
+        channel(carol, 'spill'),
+        carol.userID!,
+        null,
+      );
+      await eventually(
+        'alice sees the group picture in spill again',
+        () => pictureIn(alice, 'spill', carol.userID!) == inGroup,
+      );
+      final dropped = await arrives(
+        aliceTimeline,
+        "carol's channel picture line",
+        (event) =>
+            event.type == gruppechatChangeType &&
+            event.senderId == carol.userID &&
+            event.content['kind'] == 'chat_avatar',
+      );
+      expect(
+        groupChangeText(dropped, l10n),
+        l10n.gruppechatDroppedChatPicture(nameOf(carol)),
+      );
+      expect(
+        await changeChatAvatar(
+          groupOf(bob),
+          groupOf(bob).space,
+          carol.userID!,
+          picture,
+        ),
+        isFalse,
+        reason: 'the space is no channel',
+      );
+    });
+
+    test('the nickname lock covers channel pictures too', () async {
+      await groupOf(carol).setOwnNicknameLocked(true);
+      await eventually(
+        'bob sees the lock',
+        () => groupOf(bob).state.isNicknameLocked(carol.userID!),
+      );
+      final fromBob = await upload(bob, 90);
+      expect(
+        await changeChatAvatar(
+          groupOf(bob),
+          channel(bob, 'spill'),
+          carol.userID!,
+          fromBob,
+        ),
+        isFalse,
+      );
+      await groupOf(
+        bob,
+      ).setMemberChatAvatar(channel(bob, 'spill'), carol.userID!, fromBob);
+      final key = chatAvatarStateKey(group.channels['spill']!, carol.userID!);
+      await eventually(
+        'alice has it in the group state',
+        () =>
+            groupOf(alice).space
+                .getState(GruppechatEventTypes.avatar, key)
+                ?.content['url'] ==
+            fromBob.toString(),
+      );
+      expect(
+        pictureIn(alice, 'spill', carol.userID!),
+        groupOf(alice).state.avatarOf(carol.userID!),
+        reason: 'the lock hides the picture bob gave her in spill',
+      );
+      await groupOf(
+        carol,
+      ).setMemberChatAvatar(channel(carol, 'spill'), carol.userID!, null);
+      await groupOf(carol).setOwnNicknameLocked(false);
+    });
   });
 
   group('Roles', skip: skipWithoutTestServer, () {

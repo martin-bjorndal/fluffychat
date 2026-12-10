@@ -93,6 +93,20 @@ Future<void> showMemberActionsPopupMenu({
             ],
           ),
         ),
+      // Gruppechat: a picture that holds only in this channel
+      if (group != null &&
+          group.canSetMemberAvatars &&
+          user.room.id != group.space.id)
+        PopupMenuItem(
+          value: _MemberActions.chatAvatar,
+          child: Row(
+            children: [
+              const Icon(Icons.portrait_outlined),
+              const SizedBox(width: 18),
+              Text(L10n.of(context).gruppechatPictureInChannel),
+            ],
+          ),
+        ),
       if (group != null && isMe)
         PopupMenuItem(
           value: _MemberActions.groupNicknameLock,
@@ -282,6 +296,15 @@ Future<void> showMemberActionsPopupMenu({
       if (group == null) return;
       await showGroupAvatarDialog(context: context, group: group, user: user);
       return;
+    case _MemberActions.chatAvatar:
+      if (group == null) return;
+      await showGroupAvatarDialog(
+        context: context,
+        group: group,
+        user: user,
+        chat: user.room,
+      );
+      return;
     case _MemberActions.groupNicknameLock:
       if (group == null) return;
       await toggleOwnNicknameLock(context: context, group: group);
@@ -458,6 +481,7 @@ enum _MemberActions {
   report,
   groupNickname,
   groupAvatar,
+  chatAvatar,
   groupNicknameLock,
   groupRoles,
 }

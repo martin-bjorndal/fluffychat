@@ -83,22 +83,31 @@ String? readMarkerTarget(
   // Only at the newest messages
   if (scrolledUp) return null;
 
-  if (timeline.events.isEmpty) return null;
+  // A message of the person's still being sent, or one that could not be
+  // sent, stays at the bottom of the chat; the server knows the rest. Until
+  // 1.1.57 the read marker went on one that could not be sent, which kept
+  // the chat unread for good.
+  final onServer = _onServer(timeline.events);
+  final newest = onServer.firstOrNull;
+  if (newest == null) return null;
 
   // Not on the notice of a call that is going on
-  if (_ringsIn(room, timeline.events.first)) return null;
+  if (_ringsIn(room, newest)) return null;
 
   final latest = eventId == null;
-  eventId ??= timeline.events
+  eventId ??= onServer
       .firstWhereOrNull(
         (event) => room.client.pushruleEvaluator.match(event).notify,
       )
       ?.eventId;
   if (latest && (room.hasNewMessages || room.isUnread)) {
-    eventId ??= room.lastEvent?.eventId ?? timeline.events.firstOrNull?.eventId;
+    final last = room.lastEvent;
+    eventId ??= last != null && _isOnServer(last)
+        ? last.eventId
+        : newest.eventId;
   }
 
-  // Nothing to mark, or a message still being sent
+  // Nothing to mark, or a message not on the server
   if (eventId == null || !eventId.isValidMatrixIdStrict()) return null;
 
   // Already there
@@ -129,12 +138,12 @@ Future<void> markChatRead(
   required L10n l10n,
   FlutterLocalNotificationsPlugin? plugin,
 }) async {
-  final last = room.lastEvent;
+  final last = await _newestOnServer(room);
   final ringing = _ringsIn(room, last);
   final eventId = last?.eventId;
   await Future.wait([
-    // Nothing to mark, or a message of hers still being sent
-    if (!ringing && eventId != null && eventId.isValidMatrixIdStrict())
+    // Nothing to mark
+    if (!ringing && eventId != null)
       room.setReadMarker(
         eventId,
         mRead: eventId,
@@ -144,6 +153,33 @@ Future<void> markChatRead(
     // At once, not on the next sync (ReadChatNotificationsWatcher)
     if (!ringing) clearChatNotification(room, l10n: l10n, plugin: plugin),
   ]);
+}
+
+/// [events], newest first, without the person's messages still being sent
+/// or that could not be sent: those the server has.
+Iterable<Event> _onServer(Iterable<Event> events) => events.where(_isOnServer);
+
+bool _isOnServer(Event event) =>
+    event.status.isSent && event.eventId.isValidMatrixIdStrict();
+
+/// [room]'s newest event the server has: its last event, or, when that is
+/// one of the person's that is being sent or could not be sent, the newest
+/// one in the chat before it. Null when the chat can't be loaded, so that
+/// "Mark as read" still takes away the unread mark.
+Future<Event?> _newestOnServer(Room room) async {
+  final last = room.lastEvent;
+  if (last == null || _isOnServer(last)) return last;
+  try {
+    final timeline = await room.getTimeline();
+    try {
+      return _onServer(timeline.events).firstOrNull;
+    } finally {
+      timeline.cancelSubscriptions();
+    }
+  } catch (e, s) {
+    Logs().w('Could not find the newest message of ${room.id}', e, s);
+    return null;
+  }
 }
 
 /// Whether [event] is the notice of a call going on in [room]: marking it

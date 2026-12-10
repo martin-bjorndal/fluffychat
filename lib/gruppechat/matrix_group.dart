@@ -181,12 +181,31 @@ class GruppechatGroup {
   /// Sets [userId]'s picture in the group to [url], an uploaded `mxc://`
   /// picture, or with null removes it. Their own profile stays as it is.
   Future<void> setMemberAvatar(String userId, Uri? url) =>
+      _setAvatarAt(userStateKey(userId), url);
+
+  /// Sets [userId]'s picture in [chat], one of the group's channels, which
+  /// shows there instead of their group picture; null removes it, and the
+  /// group picture shows there again. Kept in the space like a channel's
+  /// own background, so whoever may set group pictures may set it.
+  Future<void> setMemberChatAvatar(Room chat, String userId, Uri? url) =>
+      _setAvatarAt(chatAvatarStateKey(chat.id, userId), url);
+
+  Future<void> _setAvatarAt(String stateKey, Uri? url) =>
       _client.setRoomStateWithKey(
         space.id,
         GruppechatEventTypes.avatar,
-        userStateKey(userId),
+        stateKey,
         url == null ? <String, Object?>{} : {'url': url.toString()},
       );
+
+  /// The picture [userId] shows with in [room]: their picture in that
+  /// channel, else their group picture, or null for their own profile
+  /// picture.
+  Uri? memberAvatarIn(Room room, String userId) {
+    final state = this.state;
+    return (room.id == space.id ? null : state.chatAvatarOf(room.id, userId)) ??
+        state.avatarOf(userId);
+  }
 
   /// Stops (or allows) other people from renaming the current user, or
   /// giving them a picture. The
@@ -355,9 +374,11 @@ extension GruppechatUserExtension on User {
       GruppechatGroup.of(room)?.state.nicknameOf(id)?.displayName ??
       calcDisplayname(i18n: i18n);
 
-  /// Like [avatarUrl], but prefers the picture the user has in the group.
+  /// Like [avatarUrl], but prefers the picture the user has in this chat,
+  /// then the one they have in the group (see
+  /// [GruppechatGroup.memberAvatarIn]).
   Uri? get groupAvatarUrl =>
-      GruppechatGroup.of(room)?.state.avatarOf(id) ?? avatarUrl;
+      GruppechatGroup.of(room)?.memberAvatarIn(room, id) ?? avatarUrl;
 }
 
 extension GruppechatEventExtension on Event {
@@ -449,7 +470,8 @@ Iterable<Map<String, String?>> gruppechatUserSuggestions(
   String search,
 ) sync* {
   search = search.toLowerCase();
-  final state = GruppechatGroup.of(room)?.state;
+  final group = GruppechatGroup.of(room);
+  final state = group?.state;
   bool matches(String? name) =>
       name != null &&
       (name.toLowerCase().contains(search) ||
@@ -471,7 +493,8 @@ Iterable<Map<String, String?>> gruppechatUserSuggestions(
       'displayname': nickname == null
           ? name
           : '${nickname.displayName} ($name)',
-      'avatar_url': (state?.avatarOf(user.id) ?? user.avatarUrl)?.toString(),
+      'avatar_url': (group?.memberAvatarIn(room, user.id) ?? user.avatarUrl)
+          ?.toString(),
     };
   }
 }
