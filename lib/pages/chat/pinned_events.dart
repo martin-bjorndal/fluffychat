@@ -47,6 +47,8 @@ class PinnedEvents extends StatelessWidget {
                           MatrixLocals(l10n),
                           withSenderNamePrefix: true,
                           hideReply: true,
+                          // Gruppechat: a spoiler stays hidden
+                          plaintextBody: true,
                         )
                         .trim()
                         .replaceAll('\n', ' '),
@@ -79,6 +81,8 @@ class PinnedEvents extends StatelessWidget {
                     MatrixLocals(L10n.of(context)),
                     withSenderNamePrefix: true,
                     hideReply: true,
+                    // Gruppechat: a spoiler stays hidden
+                    plaintextBody: true,
                   )
                   .replaceAll('\n', ' ') ??
               L10n.of(context).loadingPleaseWait,

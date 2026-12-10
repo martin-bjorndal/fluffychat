@@ -4066,5 +4066,21 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "gruppechatSendAsSpoiler": "Send som spoiler",
+    "@gruppechatSendAsSpoiler": {},
+    "gruppechatSpoiler": "Spoiler",
+    "@gruppechatSpoiler": {},
+    "gruppechatSpoilerWithReason": "Spoiler: {reason}",
+    "@gruppechatSpoilerWithReason": {
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "gruppechatSpoilerTapToRead": "trykk for å lese",
+    "@gruppechatSpoilerTapToRead": {},
+    "gruppechatSpoilerTapToHide": "Trykk for å skjule igjen",
+    "@gruppechatSpoilerTapToHide": {}
 }

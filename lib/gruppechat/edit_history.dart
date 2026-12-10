@@ -5,6 +5,7 @@
 // What an edited message said before: tapping "(redigert)" under it lists
 // the original and every edit, oldest first.
 
+import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -69,21 +70,33 @@ List<MessageVersion> gruppechatEditHistory(
   // As getDisplayEvent sorts them, so the last is the one the chat shows
   edits.sort((a, b) => a.originServerTs.compareTo(b.originServerTs));
   return [
-    MessageVersion(event.originServerTs, event.textToEdit(i18n)),
+    MessageVersion(event.originServerTs, _versionText(event, i18n)),
     for (final edit in edits)
       MessageVersion(
         edit.originServerTs,
-        switch (edit.content['m.new_content']) {
+        _versionText(switch (edit.content['m.new_content']) {
           final Map newContent => Event.fromJson({
             ...edit.toJson(),
             'content': Map<String, Object?>.from(newContent),
           }, edit.room),
           // As the SDK shows an edit without new content
           _ => edit,
-        }.textToEdit(i18n),
+        }, i18n),
       ),
   ];
 }
+
+/// A version's text as [MessageVersion] shows it; a spoiler in it stays
+/// hidden as █ (lib/gruppechat/spoilers.dart).
+String _versionText(Event version, MatrixLocalizations i18n) =>
+    gruppechatHasSpoiler(version)
+    ? version.calcLocalizedBodyFallback(
+        i18n,
+        withSenderNamePrefix: false,
+        hideReply: true,
+        plaintextBody: true,
+      )
+    : version.textToEdit(i18n);
 
 /// Shows the versions of [event] (see [gruppechatEditHistory]) in a dialog.
 Future<void> showGruppechatEditHistory(

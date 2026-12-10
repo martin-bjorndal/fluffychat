@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/gruppechat/matrix_group.dart';
+import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:flutter/foundation.dart';
@@ -180,6 +181,8 @@ bool gruppechatTextInLabel(Event event) {
   }
   final formatted = event.formattedText;
   if (formatted.contains('<a ')) return false;
+  // A spoiler's label to tap needs its own node, and the text is hidden
+  if (gruppechatHasSpoiler(event)) return false;
   return !RegExp(
     r'(https?://|www\.)',
     caseSensitive: false,
