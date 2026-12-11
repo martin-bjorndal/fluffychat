@@ -10,6 +10,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/effects.dart';
+import 'package:fluffychat/gruppechat/send_button.dart';
 import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/html_message.dart';
@@ -193,5 +194,57 @@ void main() {
     await tester.tap(find.byKey(const Key('send_as_spoiler')));
     await tester.pumpAndSettle();
     expect(picked, (effect: null, spoiler: true));
+  });
+
+  // Bug: on a phone the long press showed the «Send» tooltip and nothing
+  // else, so neither «Send som spoiler» nor the effects could be found.
+  testWidgets('a long press on the send button itself opens the menu', (
+    tester,
+  ) async {
+    var sent = 0;
+    GruppechatSendStyle? picked;
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => Center(
+            child: GruppechatSendButton(
+              onPressed: () => sent++,
+              onLongPress: () async =>
+                  picked = await gruppechatPickSendStyle(context),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const Key('send_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Send som spoiler'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('send_as_spoiler')));
+    await tester.pumpAndSettle();
+    expect(picked, (effect: null, spoiler: true));
+    expect(sent, 0);
+
+    // A tap still sends at once, and a screen reader hears what the long
+    // press does
+    await tester.tap(find.byKey(const Key('send_button')));
+    await tester.pumpAndSettle();
+    expect(sent, 1);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byKey(const Key('send_button'))),
+      matchesSemantics(
+        tooltip: 'Send',
+        onLongPressHint: 'Send med effekt eller som spoiler',
+        isButton: true,
+        hasTapAction: true,
+        hasLongPressAction: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        isFocusable: true,
+        hasFocusAction: true,
+      ),
+    );
+    semantics.dispose();
   });
 }

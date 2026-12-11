@@ -65,17 +65,19 @@ void main() {
   });
 
   testWidgets('an effect plays over the chat, then goes', (tester) async {
-    // Each effect, an emoji floating up on its own (lib/gruppechat/
-    // effects.dart, gruppechatFloatingEmojiOf), and the quiet fireworks of
+    // Each effect, emojis floating up (lib/gruppechat/effects.dart,
+    // gruppechatFloatingEmojisOf), and the quiet fireworks of
     // congratulations (gruppechatCongratulatesOf)
     final sounds = <String>[];
     GruppechatSounds.onPlay = (asset, _) => sounds.add(asset);
     addTearDown(() => GruppechatSounds.onPlay = null);
     for (final play in <GruppechatPlay>[
       for (final effect in GruppechatEffect.values)
-        (effect: effect, emoji: effect.emoji, chosen: true),
-      (effect: null, emoji: '🥰', chosen: false),
-      (effect: GruppechatEffect.fireworks, emoji: '🎆', chosen: false),
+        (effect: effect, emojis: [effect.emoji], chosen: true),
+      (effect: null, emojis: ['🥰'], chosen: false),
+      // Two side by side, as «🍆🍑» sends them
+      (effect: null, emojis: ['🍆', '🍑'], chosen: false),
+      (effect: GruppechatEffect.fireworks, emojis: ['🎆'], chosen: false),
     ]) {
       sounds.clear();
       var done = false;
@@ -99,9 +101,11 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
       expect(done, isFalse);
       await tester.pump(const Duration(seconds: 3));
-      expect(done, isTrue, reason: play.emoji);
+      expect(done, isTrue, reason: play.emojis.join());
       // Only an effect the sender chose plays its sound
-      expect(sounds, [if (play.chosen) play.effect!.asset], reason: play.emoji);
+      expect(sounds, [
+        if (play.chosen) play.effect!.asset,
+      ], reason: play.emojis.join());
     }
   });
 
@@ -126,7 +130,7 @@ void main() {
               ),
               Positioned.fill(
                 child: GruppechatEffectOverlay(
-                  play: (effect: null, emoji: '🥰', chosen: false),
+                  play: (effect: null, emojis: ['🥰'], chosen: false),
                   onDone: () => done++,
                 ),
               ),

@@ -4069,6 +4069,8 @@
     },
     "gruppechatSendAsSpoiler": "Send som spoiler",
     "@gruppechatSendAsSpoiler": {},
+    "gruppechatSendWithEffectOrSpoiler": "Send med effekt eller som spoiler",
+    "@gruppechatSendWithEffectOrSpoiler": {},
     "gruppechatSpoiler": "Spoiler",
     "@gruppechatSpoiler": {},
     "gruppechatSpoilerWithReason": "Spoiler: {reason}",

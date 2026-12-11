@@ -30,8 +30,8 @@ enum GruppechatEffect {
   final String emoji;
   final String sound;
 
-  /// Whether it is drawn as its [emoji] floating up, as a message of only
-  /// a [gruppechatFloatingEmojis] emoji is.
+  /// Whether it is drawn as its [emoji] floating up, as the
+  /// [gruppechatFloatingEmojis] in a message are.
   final bool floats;
 
   const GruppechatEffect(this.emoji, this.sound, {this.floats = false});
@@ -62,39 +62,43 @@ GruppechatEffect? gruppechatEffectOf(Event event) =>
     ? GruppechatEffect.byName(event.content[gruppechatEffectKey])
     : null;
 
-/// The emojis that, sent on their own, float up over the chat as they do
-/// in Messenger: hearts and loving faces.
+/// The emojis that float up over the chat as they do in Messenger, alone or
+/// in a sentence: hearts and loving faces, and 🍆 and 🍑.
 const gruppechatFloatingEmojis = [
   '❤️‍🔥', '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '🩷', '🩵', //
   '🩶', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟', '🥰', '😍', '😘', '😻',
+  '🍆', '🍑',
 ];
 
-/// The emoji that floats up for [event]: a text message, not an edit and
-/// without an effect, that is one to three of one of
-/// [gruppechatFloatingEmojis] and nothing else. ❤ counts as ❤️, as some
-/// keyboards leave out the variation selector.
-String? gruppechatFloatingEmojiOf(Event event) {
-  if (!_maySetOff(event, const {MessageTypes.Text})) return null;
-  // Longer than three of any of them with spaces: not worth looking at
-  if (event.body.length > 40) return null;
-  final body = _bare(event.body);
-  for (var n = 1; n <= 3; n++) {
-    if (body.length % n != 0) continue;
-    final one = body.substring(0, body.length ~/ n);
-    if (one * n == body) {
-      if (_floatingByBare[one] case final emoji?) return emoji;
-    }
-  }
-  return null;
+/// The emojis that float up for [event]: the [gruppechatFloatingEmojis] in
+/// a text message's own words (not in the message it replies to), each
+/// once, in the order they first come; empty for an edit, a message with an
+/// effect and anything else. ❤ counts as ❤️, as some keyboards leave out
+/// the variation selector, but not the ❤ inside an emoji such as 👩‍❤️‍👨.
+List<String> gruppechatFloatingEmojisOf(Event event) {
+  if (!_maySetOff(event, const {MessageTypes.Text})) return const [];
+  // This runs for every message on each timeline update: the cheap check
+  // first, so only a message with one of them in it is split up
+  if (!_anyFloating.hasMatch(event.body)) return const [];
+  // One emoji is one character as people see it, so the ❤ in 👩‍❤️‍👨 or
+  // ❤️‍🩹 is not a heart of its own
+  return {
+    for (final character
+        in event.calcUnlocalizedBody(hideReply: true).characters)
+      ?_floatingByBare[_bare(character)],
+  }.toList();
 }
 
-final _invisible = RegExp(r'[\s\uFE0F]');
-
-String _bare(String text) => text.replaceAll(_invisible, '');
+String _bare(String emoji) => emoji.replaceAll('\uFE0F', '');
 
 final _floatingByBare = {
   for (final emoji in gruppechatFloatingEmojis) _bare(emoji): emoji,
 };
+
+/// Matches text with any of [gruppechatFloatingEmojis] in it, bare, which
+/// is also in it with the variation selector: the bare ones are single
+/// code points, but for ❤‍🔥, which has ❤ in it.
+final _anyFloating = RegExp(_floatingByBare.keys.map(RegExp.escape).join('|'));
 
 /// «Gratulerer» and «gratulere», «god jul» and «godt nyttår» (or «godt nytt
 /// år»), in any case, as words of their own. Without a lookbehind, which
@@ -139,31 +143,30 @@ bool _maySetOff(Event event, Set<String> types) =>
 /// another id until the server has it.
 String gruppechatPlayKey(Event event) => event.transactionId ?? event.eventId;
 
-/// What plays over the chat for a message: an effect, if any, and the emoji
-/// its animation shows; without an effect it is a burst of a
-/// [gruppechatFloatingEmojiOf] emoji. [chosen] is whether the sender sent
+/// What plays over the chat for a message: an effect, if any, and the
+/// emojis its animation shows; without an effect it is a burst of the
+/// [gruppechatFloatingEmojisOf] emojis, taking turns. [chosen] is whether the sender sent
 /// it with the effect, which plays with its sound; what the message's own
 /// words or emojis set off plays quietly.
 typedef GruppechatPlay = ({
   GruppechatEffect? effect,
-  String emoji,
+  List<String> emojis,
   bool chosen,
 });
 
 /// What plays over the chat for [event], if anything: the effect it was
-/// sent with, a floating emoji, or fireworks for congratulations
-/// ([gruppechatCongratulatesOf]).
+/// sent with, fireworks for congratulations ([gruppechatCongratulatesOf]),
+/// even with a heart in them, or its floating emojis.
 GruppechatPlay? gruppechatPlayOf(Event event) {
   if (gruppechatEffectOf(event) case final effect?) {
-    return (effect: effect, emoji: effect.emoji, chosen: true);
-  }
-  if (gruppechatFloatingEmojiOf(event) case final emoji?) {
-    return (effect: null, emoji: emoji, chosen: false);
+    return (effect: effect, emojis: [effect.emoji], chosen: true);
   }
   if (gruppechatCongratulatesOf(event)) {
     const fireworks = GruppechatEffect.fireworks;
-    return (effect: fireworks, emoji: fireworks.emoji, chosen: false);
+    return (effect: fireworks, emojis: [fireworks.emoji], chosen: false);
   }
+  final emojis = gruppechatFloatingEmojisOf(event);
+  if (emojis.isNotEmpty) return (effect: null, emojis: emojis, chosen: false);
   return null;
 }
 
@@ -218,7 +221,7 @@ String? _mentioned(Room room, String word) =>
 /// not [played] yet that came in after the chat opened at [openedAt], or
 /// was among the [unreadAtOpen] newest messages from others when it
 /// opened. Of what the sender did not choose, only the newest floating
-/// emoji and the newest congratulations play, so a row of hearts floats
+/// emojis and the newest congratulations play, so a row of hearts floats
 /// once and a row of «gratulerer» sets off fireworks once. [played] holds
 /// [gruppechatPlayKey]s.
 Event? gruppechatEffectToPlay(
@@ -250,7 +253,7 @@ Event? gruppechatEffectToPlay(
 
 /// Plays [play] ([gruppechatPlayOf]) over whatever is under it, then
 /// removes itself: its effect, with the effect's sound if the sender chose
-/// it, or without one, its emoji floating up without a sound. Floating
+/// it, or without one, its emojis floating up without a sound. Floating
 /// emojis can be caught with a finger ([GruppechatEmojiCatcher]); it then
 /// stays until the last one let go has flown off.
 class GruppechatEffectOverlay extends StatefulWidget {
@@ -287,13 +290,15 @@ class _GruppechatEffectOverlayState extends State<GruppechatEffectOverlay>
   /// Where the floating emojis can be caught, as last drawn.
   var _catchable = const <Offset?>[];
 
-  /// Each particle's emoji, laid out once.
+  /// Each particle's emoji, laid out once: with more than one emoji, they
+  /// take turns.
   late final List<TextPainter> _emojis = [
     if (_floats)
-      for (final p in _particles)
+      for (final (i, p) in _particles.indexed)
         TextPainter(
           text: TextSpan(
-            text: widget.play.emoji,
+            // Never empty (gruppechatPlayOf)
+            text: widget.play.emojis[i % widget.play.emojis.length],
             style: TextStyle(fontSize: 30 * p.size),
           ),
           textDirection: TextDirection.ltr,
