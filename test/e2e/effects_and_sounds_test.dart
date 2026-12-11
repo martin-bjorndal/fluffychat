@@ -153,9 +153,13 @@ void main() {
       },
     );
 
-    test('a message that is only a loving emoji makes it float up', () async {
-      Future<Event> send(String text) async {
-        final eventId = await bobChat.sendTextEvent(text);
+    // Synnøve: «alle emojier som flyr opp når de står aleine skal også fly
+    // opp når de er en del av en setning», and martin: «når man skriver
+    // flere emojis som feks: 🍆🍑 skal begge to fly opp»
+    test('the floating emojis in a message float up, also in a sentence and '
+        'several in a row', () async {
+      Future<Event> send(String text, {Event? inReplyTo}) async {
+        final eventId = await bobChat.sendTextEvent(text, inReplyTo: inReplyTo);
         return arrives(
           aliceTimeline,
           text,
@@ -163,16 +167,41 @@ void main() {
         );
       }
 
-      final heart = await send('❤️');
-      final hugs = await send('🥰 🥰');
-      final thanks = await send('❤️ takk');
-      final plainHeart = await send('❤');
-      expect(gruppechatFloatingEmojiOf(heart), '❤️');
-      expect(gruppechatFloatingEmojiOf(hugs), '🥰');
-      expect(gruppechatFloatingEmojiOf(thanks), isNull);
+      for (final (text, floats) in [
+        ('❤️', ['❤️']),
+        ('🥰 🥰', ['🥰']),
+        ('Hei 🥰', ['🥰']),
+        ('❤️ takk', ['❤️']),
+        // martin: «🍆 må også fly opp. Og 🍑»
+        ('🍆', ['🍆']),
+        ('🍑', ['🍑']),
+        ('🍆🍑', ['🍆', '🍑']),
+        ('🍑 og 🍆 og 🍑', ['🍑', '🍆']),
+        ('❤️‍🔥', ['❤️‍🔥']),
+        // A couple with a heart between them is not a heart
+        ('👩‍❤️‍👨', <String>[]),
+        ('❤️‍🩹', <String>[]),
+        ('Takk for i dag 🎂', <String>[]),
+      ]) {
+        final event = await send(text);
+        expect(gruppechatFloatingEmojisOf(event), floats, reason: text);
+      }
+      expect(gruppechatFloatingEmojisOf(confetti), isEmpty);
+
+      // Played as both, for a message without an effect
+      final both = gruppechatPlayOf(await send('Så fint 🍆🍑!'))!;
+      expect((both.effect, both.chosen), (null, false));
+      expect(both.emojis, ['🍆', '🍑']);
+
+      // A reply to a heart floats nothing for the heart it quotes
+      final hug = await send('🥰');
+      final reply = await send('Takk', inReplyTo: hug);
+      expect(reply.body, contains('🥰'));
+      expect(gruppechatFloatingEmojisOf(reply), isEmpty);
+
       // Without the variation selector some keyboards leave out
-      expect(gruppechatFloatingEmojiOf(plainHeart), '❤️');
-      expect(gruppechatFloatingEmojiOf(confetti), isNull);
+      final plainHeart = await send('❤');
+      expect(gruppechatFloatingEmojisOf(plainHeart), ['❤️']);
 
       // A row of hearts floats once, for the newest, not one after another
       final played = {gruppechatPlayKey(confetti)};
@@ -236,7 +265,8 @@ void main() {
           (e) => e.eventId == eventId,
         );
         final play = gruppechatPlayOf(hug)!;
-        expect((play.effect, play.emoji), (null, '🥰'));
+        expect(play.effect, isNull);
+        expect(play.emojis, ['🥰']);
 
         const second = Duration(seconds: 1);
         final catcher = GruppechatEmojiCatcher();
@@ -358,11 +388,16 @@ void main() {
 
       final congrats = await send(bob, 'Gratulerer med dagen, Alice! 🎂');
       expect(gruppechatCongratulatesOf(congrats), isTrue);
-      expect(gruppechatPlayOf(congrats), (
-        effect: GruppechatEffect.fireworks,
-        emoji: '🎆',
-        chosen: false,
-      ));
+      final fireworks = gruppechatPlayOf(congrats)!;
+      expect(
+        (fireworks.effect, fireworks.chosen),
+        (GruppechatEffect.fireworks, false),
+      );
+      expect(fireworks.emojis, ['🎆']);
+      // Also with a heart in it: the fireworks, not the heart
+      final withHeart = await send(bob, 'Gratulerer ❤️');
+      expect(gruppechatFloatingEmojisOf(withHeart), ['❤️']);
+      expect(gruppechatPlayOf(withHeart)?.effect, GruppechatEffect.fireworks);
       // An effect the sender chose plays instead, with its sound
       expect(gruppechatCongratulatesOf(confetti), isFalse);
       expect(gruppechatPlayOf(confetti)?.effect, GruppechatEffect.confetti);
@@ -434,11 +469,13 @@ void main() {
         );
         expect(gruppechatCongratulatesOf(event), says, reason: text);
         if (says) {
-          expect(gruppechatPlayOf(event), (
-            effect: GruppechatEffect.fireworks,
-            emoji: '🎆',
-            chosen: false,
-          ), reason: text);
+          final play = gruppechatPlayOf(event)!;
+          expect(
+            (play.effect, play.chosen),
+            (GruppechatEffect.fireworks, false),
+            reason: text,
+          );
+          expect(play.emojis, ['🎆'], reason: text);
         }
       }
     });
