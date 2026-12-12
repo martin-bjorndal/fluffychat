@@ -434,18 +434,36 @@ void main() {
         (e) => e.body == '🎉',
       );
 
-      // A reply keeps its bubble, which holds the quote
+      // A reply of only emojis shows them big too; it keeps its bubble, which
+      // holds the quote, and the quote doesn't count, emojis or text
+      await aliceChat.sendTextEvent('Hei på deg\nKorleis går det?');
+      final text = await arrives(
+        bobTimeline,
+        'the text',
+        (e) => e.body.startsWith('Hei på deg'),
+      );
       await bobChat.sendTextEvent('👍', inReplyTo: single);
+      await bobChat.sendTextEvent('😂 😂', inReplyTo: text);
+      await bobChat.sendTextEvent('Ja 👍', inReplyTo: text);
       final reply = await arrives(
         aliceTimeline,
         'the emoji reply',
-        (e) => e.body.endsWith('👍') && e.inReplyToEventId() != null,
+        (e) => e.body.endsWith('\n👍') && e.inReplyToEventId() != null,
       );
-      expect(
-        reply.bigEmojiCount != null &&
-            reply.inReplyToEventId(includingFallback: false) == null,
-        isFalse,
+      expect(reply.bigEmojiCount, 1);
+      expect(reply.inReplyToEventId(includingFallback: false), isNotNull);
+      final textReply = await arrives(
+        aliceTimeline,
+        'the emoji reply to text',
+        (e) => e.body.endsWith('\n😂 😂') && e.inReplyToEventId() != null,
       );
+      expect(textReply.bigEmojiCount, 2);
+      final wordsReply = await arrives(
+        aliceTimeline,
+        'the reply with words',
+        (e) => e.body.endsWith('\nJa 👍') && e.inReplyToEventId() != null,
+      );
+      expect(wordsReply.bigEmojiCount, isNull);
     });
 
     test('🥲 is on the emoji keyboard, and shows big', () async {

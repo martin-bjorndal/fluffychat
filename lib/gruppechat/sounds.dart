@@ -192,10 +192,12 @@ const gruppechatUsualSoundAsset = 'assets/sounds/notification.mp3';
 
 /// Plays the app's short sounds, at [AppSettings.gruppechatSoundVolume]. The
 /// sound of getting a message in the open chat follows
-/// [AppSettings.gruppechatChatSounds]; a notification's sound while the app
-/// is open does not, as it stands in for the notification's own. Sending a
-/// message makes no sound: until 1.1.41 it did, and people took it for a
-/// notification of their own message.
+/// [AppSettings.gruppechatChatSounds], which is off unless someone turns it
+/// on: until 1.1.60 it was on, and people wished the open chat quiet, as it
+/// shows the message already. A notification's sound while the app is open
+/// doesn't follow that setting, as it stands in for the notification's own.
+/// Sending a message makes no sound: until 1.1.41 it did, and people took it
+/// for a notification of their own message.
 ///
 /// On Android they play as notification sounds: at the phone's notification
 /// volume, quiet in silent mode and Do Not Disturb, and without taking audio

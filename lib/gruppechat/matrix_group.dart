@@ -9,6 +9,12 @@ import 'group_state.dart';
 import 'screenshot_block.dart';
 import 'text_replacements.dart';
 
+/// The quote of what a reply answers, in its formatted_body.
+final gruppechatReplyQuoteHtml = RegExp(
+  r'<mx-reply>.*</mx-reply>',
+  dotAll: true,
+);
+
 /// State the app keeps in memory even for rooms that were never opened: our
 /// event types, plus the power levels every permission check depends on. The
 /// SDK doesn't keep power levels loaded by default, so without this a group
@@ -429,7 +435,7 @@ extension GruppechatEventExtension on Event {
     // app sends a tag
     final html = content
         .tryGet<String>('formatted_body')
-        ?.replaceAll(RegExp(r'<mx-reply>.*</mx-reply>', dotAll: true), '');
+        ?.replaceAll(gruppechatReplyQuoteHtml, '');
     return html != null &&
         (html.contains('matrix.to/#/$me') ||
             html.contains('matrix.to/#/${Uri.encodeComponent(me)}'));

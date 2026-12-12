@@ -97,9 +97,9 @@ enum AppSettings<T> {
   doubleTapReaction<String>('chat.fluffy.double_tap_reaction', '❤️'),
   // Hanne Chat: chats in bubbles over other apps (lib/gruppechat/bubbles.dart)
   gruppechatBubbles<bool>('chatapp.marbjo.no.bubbles', false),
-  // Hanne Chat: sounds when sending and getting messages in an open chat
-  // (lib/gruppechat/sounds.dart)
-  gruppechatChatSounds<bool>('chatapp.marbjo.no.chat_sounds', true),
+  // Hanne Chat: a sound when a message comes in to the open chat; off
+  // unless turned on, since 1.1.60 (lib/gruppechat/sounds.dart)
+  gruppechatChatSounds<bool>('chatapp.marbjo.no.chat_sounds', false),
   // Hanne Chat: how loud the sounds the app plays itself are, 0 to 1
   // (lib/gruppechat/sounds.dart)
   gruppechatSoundVolume<double>('chatapp.marbjo.no.sound_volume', 1.0),
