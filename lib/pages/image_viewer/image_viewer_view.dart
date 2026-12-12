@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/gruppechat/gallery_message.dart';
 import 'package:fluffychat/gruppechat/viewer_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/image_viewer/pointers_listener.dart';
@@ -42,6 +43,15 @@ class ImageViewerView extends StatelessWidget {
           ),
           backgroundColor: Colors.transparent,
           actions: [
+            // Gruppechat: from the gallery, back to the picture's message
+            if (controller.widget.timeline == null) ...[
+              GruppechatShowInChatButton(
+                style: iconButtonStyle,
+                // Without a timeline the viewer has only this one picture
+                event: controller.widget.event,
+              ),
+              const SizedBox(width: 8),
+            ],
             IconButton(
               style: iconButtonStyle,
               icon: const Icon(Icons.reply_outlined),

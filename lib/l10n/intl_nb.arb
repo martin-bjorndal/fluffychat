@@ -4084,5 +4084,7 @@
     "gruppechatSpoilerTapToRead": "trykk for å lese",
     "@gruppechatSpoilerTapToRead": {},
     "gruppechatSpoilerTapToHide": "Trykk for å skjule igjen",
-    "@gruppechatSpoilerTapToHide": {}
+    "@gruppechatSpoilerTapToHide": {},
+    "gruppechatShowInChat": "Vis i chatten",
+    "@gruppechatShowInChat": {}
 }

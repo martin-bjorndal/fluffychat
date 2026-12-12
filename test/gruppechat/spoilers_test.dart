@@ -14,6 +14,7 @@ import 'package:fluffychat/gruppechat/send_button.dart';
 import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/html_message.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -287,6 +288,24 @@ void main() {
         hasFocusAction: true,
       ),
     );
+
+    // Bug: in the web app (semantics on from the start) a click mostly
+    // comes as the tap of the button's one node (not the merged-in ones),
+    // which the right-click detector took and did nothing with. It sends,
+    // and the right click still opens the menu.
+    tester.semantics.tap(
+      find.semantics.byPredicate(
+        (n) => !n.isMergedIntoParent && n.getSemanticsData().tooltip == 'Send',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(sent, 2);
+    await tester.tap(
+      find.byKey(const Key('send_button')),
+      buttons: kSecondaryButton,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Send som spoiler'), findsOneWidget);
     semantics.dispose();
   });
 }

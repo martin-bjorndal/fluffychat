@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
 import 'package:matrix/matrix.dart';
 import 'package:swipe_to_action/swipe_to_action.dart';
 
@@ -35,15 +36,54 @@ Future<void> gruppechatQuickReact(
   }
 }
 
+/// The double tap of [event] in the chat: [onEdit] for the user's own sent
+/// text, the quick reaction [emoji] for other people's messages, nothing
+/// otherwise (see [GruppechatMessageActionsExtension.doubleTapAction]).
+VoidCallback? gruppechatDoubleTapHandler(
+  Event event,
+  Timeline timeline,
+  String emoji, {
+  required VoidCallback onEdit,
+}) => switch (event.doubleTapAction) {
+  GruppechatDoubleTap.edit => onEdit,
+  GruppechatDoubleTap.react => () {
+    HapticFeedback.lightImpact();
+    gruppechatQuickReact(event, timeline, emoji);
+  },
+  GruppechatDoubleTap.none => null,
+};
+
+/// What a double tap on a message does.
+enum GruppechatDoubleTap {
+  /// Opens the user's own text message for editing.
+  edit,
+
+  /// Sends the quick reaction, or takes it back.
+  react,
+
+  /// Nothing: the user's own other messages, so they never react to
+  /// themselves by accident.
+  none,
+}
+
 extension GruppechatMessageActionsExtension on Event {
-  /// Whether double tapping this message edits it instead of reacting to it:
-  /// the user's own text messages, once they are sent.
-  bool get editsOnDoubleTap =>
-      senderId == room.client.userID &&
-      type == EventTypes.Message &&
-      messageType == MessageTypes.Text &&
-      status.isSent &&
-      !redacted;
+  /// What double tapping this message does: the user's own text messages,
+  /// once sent, are edited; other people's messages, unless deleted or
+  /// unreadable, get the quick reaction; anything else is left alone.
+  GruppechatDoubleTap get doubleTapAction {
+    final userId = room.client.userID;
+    if (userId == null || redacted) return GruppechatDoubleTap.none;
+    if (senderId == userId) {
+      return type == EventTypes.Message &&
+              messageType == MessageTypes.Text &&
+              status.isSent
+          ? GruppechatDoubleTap.edit
+          : GruppechatDoubleTap.none;
+    }
+    return type == EventTypes.Encrypted
+        ? GruppechatDoubleTap.none
+        : GruppechatDoubleTap.react;
+  }
 
   /// Whether a reply button shows when the mouse is over this message: once
   /// it is sent, unless it is deleted, in a chat the user may write in.

@@ -469,24 +469,19 @@ class Message extends StatelessWidget {
                                 alignment: alignment,
                                 padding: const EdgeInsets.only(left: 8),
                                 child: GestureDetector(
+                                  // Gruppechat: double tapping your own
+                                  // text message edits it, and only other
+                                  // people's messages get the reaction
                                   onDoubleTap:
-                                      AppSettings.doubleTapToReact.value &&
-                                          event.room.canSendDefaultMessages
-                                      ? () {
-                                          // Gruppechat: double tapping your own
-                                          // text message edits it
-                                          if (event.editsOnDoubleTap) {
-                                            onEdit();
-                                            return;
-                                          }
-                                          HapticFeedback.lightImpact();
-                                          gruppechatQuickReact(
-                                            event,
-                                            timeline,
-                                            AppSettings.doubleTapReaction.value,
-                                          );
-                                        }
-                                      : null,
+                                      !AppSettings.doubleTapToReact.value ||
+                                          !event.room.canSendDefaultMessages
+                                      ? null
+                                      : gruppechatDoubleTapHandler(
+                                          event,
+                                          timeline,
+                                          AppSettings.doubleTapReaction.value,
+                                          onEdit: onEdit,
+                                        ),
                                   onLongPress: longPressSelect
                                       ? null
                                       : () {
