@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/gruppechat/gallery_message.dart';
 import 'package:fluffychat/gruppechat/screenshot_block.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_view.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -77,10 +78,8 @@ class ChatSearchController extends State<ChatSearchPage>
           isLoading = true;
         });
         final result = await room!.searchEvents(
-          searchFunc: (event) => {
-            MessageTypes.Image,
-            MessageTypes.Video,
-          }.contains(event.messageType),
+          // Gruppechat: the same filter the tests use
+          searchFunc: gruppechatIsGalleryEvent,
           nextBatch: imagesNextBatch,
         );
         setState(() {

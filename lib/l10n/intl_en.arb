@@ -4056,5 +4056,7 @@
     "gruppechatSpoilerTapToRead": "tap to read",
     "@gruppechatSpoilerTapToRead": {},
     "gruppechatSpoilerTapToHide": "Tap to hide again",
-    "@gruppechatSpoilerTapToHide": {}
+    "@gruppechatSpoilerTapToHide": {},
+    "gruppechatShowInChat": "Show in chat",
+    "@gruppechatShowInChat": {}
 }

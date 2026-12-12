@@ -5,7 +5,7 @@
 // Photos, GIFs, voice messages and files in an encrypted chat, sent the way
 // the app sends them (lib/pages/chat/send_file_dialog.dart and
 // onVoiceMessageSend in lib/pages/chat/chat.dart) and opened by the other
-// person.
+// person. Bob also goes from a photo in the chat's gallery to its message.
 
 @Timeout(Duration(minutes: 3))
 library;
@@ -13,9 +13,11 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:fluffychat/gruppechat/captions.dart';
 import 'package:fluffychat/gruppechat/edit_history.dart';
+import 'package:fluffychat/gruppechat/gallery_message.dart';
 import 'package:fluffychat/gruppechat/gifs.dart';
 import 'package:fluffychat/gruppechat/image_size.dart';
 import 'package:fluffychat/gruppechat/pending_attachments.dart';
@@ -678,5 +680,59 @@ void main() {
         startsWith('Removed by'),
       );
     });
+
+    test(
+      'Bob goes from a photo in the gallery to the message it came in',
+      () async {
+        final photoId = await aliceChat.sendFileEvent(
+          MatrixFile(
+            bytes: photo(40, 30),
+            name: 'gamal-tur.png',
+            mimeType: 'image/png',
+          ).detectFileType,
+        );
+        // The chat has moved on since
+        String? last;
+        for (var i = 0; i < 30; i++) {
+          last = await aliceChat.sendTextEvent('Etterpå $i');
+        }
+        await arrives(
+          bobTimeline,
+          'the last message',
+          (e) => e.eventId == last,
+        );
+
+        // The gallery of the chat's search (chat_search_page.dart)
+        final bobChat = bobTimeline.room;
+        final gallery = <Event>[];
+        String? nextBatch;
+        do {
+          final result = await bobChat.searchEvents(
+            searchFunc: gruppechatIsGalleryEvent,
+            nextBatch: nextBatch,
+          );
+          gallery.addAll(result.events);
+          nextBatch = result.nextBatch;
+        } while (nextBatch != null &&
+            !gallery.any((e) => e.eventId == photoId));
+        final inGallery = gallery.firstWhereOrNull((e) => e.eventId == photoId);
+        expect(inGallery, isNotNull, reason: 'the photo is in the gallery');
+
+        // "Show in chat" goes where the chat opens at that message
+        final location = Uri.parse(gruppechatMessageLocation(inGallery!));
+        expect(location.pathSegments, ['rooms', bobChat.id]);
+        final eventId = location.queryParameters['event'];
+        expect(eventId, photoId);
+        // As the chat loads it (_getTimeline in pages/chat/chat.dart)
+        final chat = await bobChat.getTimeline(eventContextId: eventId);
+        addTearDown(chat.cancelSubscriptions);
+        final shown = await arrives(
+          chat,
+          'the photo in the chat',
+          (e) => e.eventId == photoId && e.messageType == MessageTypes.Image,
+        );
+        expect(shown.body, 'gamal-tur.png');
+      },
+    );
   });
 }

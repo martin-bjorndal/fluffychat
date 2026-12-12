@@ -480,22 +480,40 @@ void main() {
       expect(event.bigEmojiCount, 1);
     });
 
-    test('double tapping edits only your own sent text', () async {
-      final own = await aliceChat.sendTextEvent('Min melding');
-      await bobChat.sendTextEvent('Bobs melding');
-      final mine = await arrives(
-        aliceTimeline,
-        'her message',
-        (e) => e.eventId == own && e.status.isSent,
-      );
-      final theirs = await arrives(
-        aliceTimeline,
-        'bob\'s message',
-        (e) => e.body == 'Bobs melding',
-      );
-      expect(mine.editsOnDoubleTap, isTrue);
-      expect(theirs.editsOnDoubleTap, isFalse);
-    });
+    test(
+      "double tapping edits your own text and hearts only others'",
+      () async {
+        final own = await aliceChat.sendTextEvent('Min melding');
+        await bobChat.sendTextEvent('Bobs melding');
+        final mine = await arrives(
+          aliceTimeline,
+          'her message',
+          (e) => e.eventId == own && e.status.isSent,
+        );
+        final theirs = await arrives(
+          aliceTimeline,
+          'bob\'s message',
+          (e) => e.body == 'Bobs melding',
+        );
+        expect(mine.doubleTapAction, GruppechatDoubleTap.edit);
+        expect(theirs.doubleTapAction, GruppechatDoubleTap.react);
+
+        // Her own picture gets no heart from herself either
+        final picture = await aliceChat.sendFileEvent(
+          MatrixImageFile(
+            bytes: img.encodePng(img.Image(width: 20, height: 20)),
+            name: 'bilde.png',
+            mimeType: 'image/png',
+          ),
+        );
+        final ownPicture = await arrives(
+          aliceTimeline,
+          'her picture',
+          (e) => e.eventId == picture && e.status.isSent,
+        );
+        expect(ownPicture.doubleTapAction, GruppechatDoubleTap.none);
+      },
+    );
 
     test('your own messages are swiped to the left to reply', () async {
       final own = await aliceChat.sendTextEvent('Svar meg');

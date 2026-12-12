@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/gruppechat/matrix_group.dart';
 import 'package:fluffychat/gruppechat/spoilers.dart';
+import 'package:fluffychat/gruppechat/web_text_focus.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:flutter/foundation.dart';
@@ -20,8 +21,10 @@ SemanticsHandle? _webSemantics;
 /// "Enable accessibility" button is pressed, which most screen reader users
 /// never find. The web app turns it on from the start.
 void gruppechatEnsureSemanticsOnWeb() {
-  if (!kIsWeb) return;
-  _webSemantics ??= SemanticsBinding.instance.ensureSemantics();
+  if (!kIsWeb || _webSemantics != null) return;
+  _webSemantics = SemanticsBinding.instance.ensureSemantics();
+  // With semantics on, typing can stop after some clicks (s163)
+  gruppechatWatchWebTextFocus();
 }
 
 /// Gives the web page the app's language (`<html lang>`), so screen readers

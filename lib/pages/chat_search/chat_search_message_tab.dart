@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/gruppechat/gallery_message.dart';
 import 'package:fluffychat/gruppechat/matrix_group.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_search/search_footer.dart';
@@ -140,9 +141,8 @@ class _MessageSearchResultListTile extends StatelessWidget {
       ),
       trailing: IconButton(
         icon: const Icon(Icons.chevron_right_outlined),
-        onPressed: () => context.go(
-          '/${Uri(pathSegments: ['rooms', room.id], queryParameters: {'event': event.eventId})}',
-        ),
+        // Gruppechat: the same location as "Show in chat" in the gallery
+        onPressed: () => context.go(gruppechatMessageLocation(event)),
       ),
     );
   }

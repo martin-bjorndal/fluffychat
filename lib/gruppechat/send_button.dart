@@ -34,6 +34,9 @@ class GruppechatSendButton extends StatelessWidget {
       child: Semantics(
         onLongPressHint: l10n.gruppechatSendWithEffectOrSpoiler,
         child: GestureDetector(
+          // Only the right click: a tap here in semantics would take the
+          // tap a click in the web app comes as, and do nothing with it
+          excludeFromSemantics: true,
           onSecondaryTap: onLongPress,
           child: IconButton(
             key: const Key('send_button'),
