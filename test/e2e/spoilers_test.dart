@@ -10,22 +10,31 @@
 // has no word of it. An edit keeps it hidden, a spoiler sets off no
 // fireworks, and a reply to one still can. How the «tap to read» label
 // looks and opens on a phone is checked by test/gruppechat/spoilers_test.dart
-// and can only be seen there.
+// and can only be seen there; here bob opens one with a click as the web app
+// gets it, through its own semantics node.
 
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'dart:io';
+
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/captions.dart';
 import 'package:fluffychat/gruppechat/edit_history.dart';
 import 'package:fluffychat/gruppechat/effects.dart';
 import 'package:fluffychat/gruppechat/plus_lines.dart';
 import 'package:fluffychat/gruppechat/spoilers.dart';
+import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/chat/events/html_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
+import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/semantics_tap.dart';
 import 'utils/test_server.dart';
 
 /// What the chat list and notifications show for [event].
@@ -61,6 +70,8 @@ void main() {
     late Event ending;
 
     setUpAll(() async {
+      // Widget tests block the network; these talk to the test server
+      HttpOverrides.global = null;
       alice = await logIn('alice');
       bob = await logIn('bob');
       (aliceChat, bobChat) = await directChat(alice, bob);
@@ -89,6 +100,58 @@ void main() {
       // A screen reader gets the label to tap, not the text in the bubble's
       // label
       expect(gruppechatTextInLabel(ending), isFalse);
+    });
+
+    // Bug: in the browser on a PC a click on the label selected the message
+    // instead of opening it. The web app has semantics on from the start, so
+    // a click goes to the nearest node with a tap, and the label was part of
+    // the message's node, whose tap selects the message.
+    testWidgets('bob opens it with a click in the web app, not selects it', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      await AppSettings.init(loadWebConfigFile: false);
+      final semantics = tester.ensureSemantics();
+      var selected = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('nb'),
+          localizationsDelegates: const [
+            ...L10n.localizationsDelegates,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            // As pages/chat/events/message.dart: one node per message, whose
+            // tap selects it
+            body: Semantics(
+              container: true,
+              onTap: () => selected++,
+              child: HtmlMessage(
+                html: ending.formattedText,
+                room: bobChat,
+                fontSize: 14,
+                linkStyle: const TextStyle(color: Colors.blue),
+                onOpen: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final secret = find.textContaining('Dumbledore', findRichText: true);
+      expect(secret, findsNothing);
+
+      await tapBySemantics(tester, 'trykk for å lese');
+      expect(secret, findsOneWidget);
+      expect(
+        semanticsNodeSaying('Trykk for å skjule').label,
+        contains('Dumbledore'),
+      );
+      await tapBySemantics(tester, 'Trykk for å skjule');
+      expect(secret, findsNothing);
+      expect(selected, 0);
+      semantics.dispose();
     });
 
     test('lists, paragraphs and code are hidden whole', () async {

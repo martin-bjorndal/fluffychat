@@ -8,6 +8,8 @@ import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:flutter/widgets.dart';
 import 'package:matrix/matrix.dart';
 
+import 'matrix_group.dart';
+
 /// The emojis the app's emoji keyboards offer, for the app's [locale]: the
 /// picker's own, with the newer ones it lacks, such as 🥲, each put in after
 /// the emoji it belongs with. On Android the picker still leaves out what
@@ -201,16 +203,24 @@ double bigEmojiScale(int count) => switch (count) {
 
 extension GruppechatEmojiEvent on Event {
   /// How many emojis this is, when it is a text message of only a few
-  /// emojis, which the chat shows big and without a bubble.
+  /// emojis, which the chat shows big (and without a bubble, unless it is a
+  /// reply). The quote a reply carries of what it answers doesn't count.
   int? get bigEmojiCount {
     if (type != EventTypes.Message ||
         messageType != MessageTypes.Text ||
         redacted) {
       return null;
     }
+    var text = body;
+    var html = formattedText;
+    // A plain-text reply is drawn whole, quote and all, so it isn't stripped
+    if (isRichMessage && inReplyToEventId(includingFallback: false) != null) {
+      text = calcUnlocalizedBody(hideReply: true);
+      html = html.replaceAll(gruppechatReplyQuoteHtml, '');
+    }
     // "🎉 " is sent with the formatted text "🎉", as Markdown drops the space
-    if (isRichMessage && formattedText.trim() != body.trim()) return null;
-    final count = emojiCount(body);
+    if (isRichMessage && html.trim() != text.trim()) return null;
+    final count = emojiCount(text);
     return count != null && count <= maxBigEmojis ? count : null;
   }
 }

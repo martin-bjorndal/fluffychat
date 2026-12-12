@@ -16,6 +16,7 @@ library;
 
 import 'package:fluffychat/gruppechat/effects.dart';
 import 'package:fluffychat/gruppechat/emoji_catching.dart';
+import 'package:fluffychat/gruppechat/plus_lines.dart';
 import 'package:fluffychat/gruppechat/sounds.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:flutter/widgets.dart';
@@ -156,8 +157,8 @@ void main() {
     // Synnøve: «alle emojier som flyr opp når de står aleine skal også fly
     // opp når de er en del av en setning», and martin: «når man skriver
     // flere emojis som feks: 🍆🍑 skal begge to fly opp»
-    test('the floating emojis in a message float up, also in a sentence and '
-        'several in a row', () async {
+    test('the floating emojis in a message float up, also in a sentence, '
+        'several in a row and in a reply', () async {
       Future<Event> send(String text, {Event? inReplyTo}) async {
         final eventId = await bobChat.sendTextEvent(text, inReplyTo: inReplyTo);
         return arrives(
@@ -198,6 +199,40 @@ void main() {
       final reply = await send('Takk', inReplyTo: hug);
       expect(reply.body, contains('🥰'));
       expect(gruppechatFloatingEmojisOf(reply), isEmpty);
+
+      // Synnøve: «Når man svarer på en melding med en av emojiene så skal
+      // den fly opp på skjermen da også». bob answers as the chat does
+      // (gruppechatSendText), also in a thread; only the answer counts, not
+      // the 🥰 it quotes
+      for (final (text, thread, floats) in [
+        ('❤️', false, ['❤️']),
+        ('🍆🍑', false, ['🍆', '🍑']),
+        ('Takk 🥰', false, ['🥰']),
+        ('❤️', true, ['❤️']),
+      ]) {
+        final eventId = await gruppechatSendText(
+          bobChat,
+          text,
+          inReplyTo: hug,
+          threadRootEventId: thread ? hug.eventId : null,
+        );
+        final answer = await arrives(
+          aliceTimeline,
+          text,
+          (e) => e.eventId == eventId && e.type == EventTypes.Message,
+        );
+        expect(answer.body, contains('> <'), reason: text);
+        expect(gruppechatFloatingEmojisOf(answer), floats, reason: text);
+        // alice's open chat plays it
+        final toPlay = gruppechatEffectToPlay(
+          aliceTimeline.events,
+          played: {gruppechatPlayKey(confetti)},
+          openedAt: aliceOpened,
+          unreadAtOpen: 0,
+        );
+        expect(toPlay?.eventId, answer.eventId, reason: text);
+        expect(gruppechatPlayOf(toPlay!)?.emojis, floats, reason: text);
+      }
 
       // Without the variation selector some keyboards leave out
       final plainHeart = await send('❤');

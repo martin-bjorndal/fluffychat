@@ -15,6 +15,8 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import 'matrix_group.dart';
+
 /// [text] marked as a spoiler in markdown, as the SDK reads `||…||`.
 String gruppechatWrapSpoiler(String text) => '||$text||';
 
@@ -68,20 +70,23 @@ String gruppechatSpoilerHtml(String? html, String text, {String? reason}) {
   return '<span data-mx-spoiler$attribute>$inner</span>';
 }
 
-final _replyQuote = RegExp(r'<mx-reply>.*</mx-reply>', dotAll: true);
-
 /// Whether [event]'s own text, not a quote of what it replies to, hides
 /// anything as a spoiler.
 bool gruppechatHasSpoiler(Event event) {
   final formatted = event.formattedText;
   return formatted.contains('data-mx-spoiler') &&
-      formatted.replaceAll(_replyQuote, '').contains('data-mx-spoiler');
+      formatted
+          .replaceAll(gruppechatReplyQuoteHtml, '')
+          .contains('data-mx-spoiler');
 }
 
 /// A spoiler in a message: while closed only a label saying it is one (with
 /// the sender's [reason], if any) and that a tap opens it; the hidden text
 /// isn't built at all, so neither selection nor a screen reader gets it.
 /// Open, [content] shows on a faint background, and a tap closes it again.
+/// Both are nodes of their own with their own tap: merged into the message's
+/// node, a screen reader, or a click in the web app (which has semantics on),
+/// got the message's tap instead, which selects it.
 class GruppechatSpoiler extends StatefulWidget {
   final String? reason;
   final Color textColor;
@@ -113,11 +118,15 @@ class _GruppechatSpoilerState extends State<GruppechatSpoiler> {
     void toggle() => setState(() => _open = !_open);
     if (_open) {
       return Semantics(
+        container: true,
         button: true,
         hint: l10n.gruppechatSpoilerTapToHide,
+        onTap: toggle,
         child: GestureDetector(
           key: const Key('spoiler_open'),
           behavior: HitTestBehavior.opaque,
+          // The tap is on the node above, with the hint and the text
+          excludeFromSemantics: true,
           onTap: toggle,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -137,9 +146,11 @@ class _GruppechatSpoilerState extends State<GruppechatSpoiler> {
         ? l10n.gruppechatSpoiler
         : l10n.gruppechatSpoilerWithReason(reason);
     return Semantics(
+      container: true,
       button: true,
       label: '$label. ${l10n.gruppechatSpoilerTapToRead}',
       excludeSemantics: true,
+      onTap: toggle,
       child: Material(
         key: const Key('spoiler_closed'),
         color: color.withAlpha(40),

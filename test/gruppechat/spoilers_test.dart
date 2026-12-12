@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/semantics_tap.dart';
 import '../utils/test_client.dart';
 
 Widget app(Widget child) => MaterialApp(
@@ -146,6 +147,47 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('draum', findRichText: true), findsNothing);
+    });
+
+    // Bug: in the browser on a PC a click on the label selected the message
+    // instead of opening it. The web app has screen reader semantics on from
+    // the start, and a click then goes to the nearest node with a tap: the
+    // label's node had none, so the message's own tap (select) took it.
+    testWidgets('its label and its text take a tap from semantics', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      var selected = 0;
+      await tester.pumpWidget(
+        app(
+          Semantics(
+            container: true,
+            onTap: () => selected++,
+            child: HtmlMessage(
+              html: '<span data-mx-spoiler>Snape drep Dumbledore</span>',
+              room: room,
+              fontSize: 14,
+              linkStyle: const TextStyle(color: Colors.blue),
+              onOpen: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final secret = find.textContaining('Dumbledore', findRichText: true);
+      expect(secret, findsNothing);
+      await tapBySemantics(tester, 'trykk for å lese');
+      expect(selected, 0);
+      expect(secret, findsOneWidget);
+      // Open, the text is read with the hint and the tap, as one stop
+      expect(
+        semanticsNodeSaying('Trykk for å skjule').label,
+        contains('Dumbledore'),
+      );
+      await tapBySemantics(tester, 'Trykk for å skjule');
+      expect(secret, findsNothing);
+      expect(selected, 0);
+      semantics.dispose();
     });
 
     testWidgets('hides a list and code inside it', (tester) async {

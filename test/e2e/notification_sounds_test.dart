@@ -32,6 +32,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'utils/notification_shade.dart';
 import 'utils/test_server.dart';
 
+/// Turns on the sound of the open chat, which is off at first, until the
+/// test ends, when it is back to nothing chosen.
+Future<void> chatSoundsOn() async {
+  await AppSettings.gruppechatChatSounds.setItem(true);
+  addTearDown(
+    () => AppSettings.store.remove(AppSettings.gruppechatChatSounds.key),
+  );
+}
+
 void main() {
   group('A message while the app is open', skip: skipWithoutTestServer, () {
     late Client alice;
@@ -197,10 +206,40 @@ void main() {
       expect(played, isEmpty);
     });
 
+    test('the open chat is quiet unless carol turns its sound on', () async {
+      // Wished for in 1.1.60: no sound for messages in the chat one has
+      // open. The app shows no notification for it either (push_helper)
+      final room = channel(carol, 'general');
+      final timeline = await room.getTimeline();
+      addTearDown(timeline.cancelSubscriptions);
+      final openedAt = DateTime.now().subtract(const Duration(minutes: 1));
+      await channel(alice, 'general').sendTextEvent('Ser du dette?');
+      final message = await arrives(
+        timeline,
+        "the message in carol's open chat",
+        (e) => e.body == 'Ser du dette?',
+      );
+      expect(gruppechatPlaysReceivedSound(message, openedAt), isTrue);
+
+      // As carol has it from the start: no sound
+      expect(AppSettings.gruppechatChatSounds.value, isFalse);
+      GruppechatSounds.received();
+      await pumpEventQueue();
+      expect(played, isEmpty);
+
+      // She can still turn it on in the chat settings
+      await chatSoundsOn();
+      GruppechatSounds.received();
+      await pumpEventQueue();
+      expect(played, [('assets/sounds/gc_received.wav', 1.0)]);
+    });
+
     test('nothing sounds while carol\'s phone is on silent', () async {
       // Reported in 1.1.40: sounds in the open chat on a phone on silent
       GruppechatSounds.onPhoneQuiet = () async => true;
       addTearDown(() => GruppechatSounds.onPhoneQuiet = null);
+      // With the sound of the open chat on, which is off at first
+      await chatSoundsOn();
       final room = channel(carol, 'general');
       final timeline = await room.getTimeline();
       addTearDown(timeline.cancelSubscriptions);
