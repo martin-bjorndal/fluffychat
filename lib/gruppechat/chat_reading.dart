@@ -67,7 +67,9 @@ Future<NewMessagesBanner?> newMessagesBanner(
 }
 
 /// The message the chat page puts the person's read marker on while it
-/// shows [timeline]: [eventId], or else the newest message that notifies.
+/// shows [timeline]: [eventId]; or else, while the chat is unread, the
+/// newest event from someone else, and otherwise the newest message that
+/// notifies.
 /// Null leaves the read marker where it is. [scrolledUp] is whether the
 /// person has scrolled up from the newest messages.
 ///
@@ -95,17 +97,24 @@ String? readMarkerTarget(
   if (_ringsIn(room, newest)) return null;
 
   final latest = eventId == null;
+  if (latest && offersMarkRead(room)) {
+    // The newest from someone else, also a reaction or an edit of an older
+    // message: the server counts them as unread in a muted chat, whose wake
+    // rule notifies of everything encrypted (lib/gruppechat/channel_mute.dart),
+    // though on the phone they don't notify. Who has read what is still
+    // shown under the message above (lib/gruppechat/read_positions.dart).
+    // The person's own events are read already. Until 1.1.62 the read
+    // marker went on the newest message that notified, an older one in a
+    // muted chat, which stayed unread.
+    eventId = onServer
+        .firstWhereOrNull((event) => event.senderId != room.client.userID)
+        ?.eventId;
+  }
   eventId ??= onServer
       .firstWhereOrNull(
         (event) => room.client.pushruleEvaluator.match(event).notify,
       )
       ?.eventId;
-  if (latest && (room.hasNewMessages || room.isUnread)) {
-    final last = room.lastEvent;
-    eventId ??= last != null && _isOnServer(last)
-        ? last.eventId
-        : newest.eventId;
-  }
 
   // Nothing to mark, or a message not on the server
   if (eventId == null || !eventId.isValidMatrixIdStrict()) return null;

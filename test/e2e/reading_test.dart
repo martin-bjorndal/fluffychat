@@ -13,6 +13,7 @@ library;
 
 import 'dart:ui' show Locale;
 
+import 'package:fluffychat/gruppechat/channel_mute.dart';
 import 'package:fluffychat/gruppechat/chat_notifications.dart';
 import 'package:fluffychat/gruppechat/chat_reading.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -541,6 +542,118 @@ void main() {
         () => !shade.notifications.containsKey(spillId),
       );
       expect(shade.notifications.keys, contains(id));
+    });
+  });
+  // Reported in 1.1.61: in a muted chat the unread mark stayed after the
+  // chat was opened.
+  group('A muted chat', skip: skipWithoutTestServer, () {
+    late Client bob;
+    late Client carol;
+    late TestGroup group;
+    late L10n l10n;
+    Room channel(Client client, String name) =>
+        client.getRoomById(group.channels[name]!)!;
+
+    setUpAll(() async {
+      SharedPreferences.setMockInitialValues({});
+      l10n = await lookupL10n(const Locale('nb'));
+      NotificationShade.install();
+      bob = await logIn('bob');
+      carol = await logIn('carol');
+      group = await newGroup(bob, [carol], channels: ['general', 'spill']);
+    });
+    tearDownAll(() async {
+      // Carol's account is used again: no wake rules left behind
+      for (final roomId in group.channels.values) {
+        await carol.getRoomById(roomId)?.setPushRuleState(PushRuleState.notify);
+      }
+      await eventually(
+        'carol sees the channels unmuted',
+        () => group.channels.values.every(
+          (id) => carol.getRoomById(id)?.isMutedGroupChannel == false,
+        ),
+      );
+      await GruppechatWakeRules(carol).update();
+      await logOutEveryone();
+    });
+
+    /// Carol mutes [name] as the chat list does, to mentions only, with the
+    /// app's wake rule.
+    Future<Room> carolMutes(String name) async {
+      final room = channel(carol, name);
+      await room.setPushRuleState(PushRuleState.mentionsOnly);
+      await eventually('carol sees it muted', () => room.isMutedGroupChannel);
+      await GruppechatWakeRules(carol).update();
+      await eventually(
+        'carol\'s app knows the wake rule',
+        () =>
+            carol.globalPushRules?.override?.any(
+              (rule) => rule.ruleId == wakeRuleId(room.id),
+            ) ??
+            false,
+      );
+      return room;
+    }
+
+    Future<void> expectReadAfterOpening(Room room) async {
+      await openChat(room, l10n);
+      await eventually(
+        'the chat is no longer unread for carol',
+        () =>
+            !room.hasNewMessages &&
+            room.notificationCount == 0 &&
+            !room.isUnread,
+      );
+    }
+
+    test('is read once it is opened', () async {
+      final room = await carolMutes('general');
+      for (var i = 1; i <= 3; i++) {
+        await channel(bob, 'general').sendTextEvent('Stille $i');
+      }
+      await eventually(
+        'carol gets them',
+        () => room.lastEvent?.body == 'Stille 3' && room.hasNewMessages,
+      );
+      await expectReadAfterOpening(room);
+    });
+
+    test('is read once it is opened after an older message was edited or got '
+        'a reaction', () async {
+      final room = await carolMutes('spill');
+      final bobs = channel(bob, 'spill');
+      final question = await bobs.sendTextEvent('Spel i kveld?');
+      final later = await bobs.sendTextEvent('Eller i morgon?');
+      await eventually(
+        'carol gets both',
+        () => room.lastEvent?.eventId == later,
+      );
+      await openChat(room, l10n);
+      await eventually(
+        'carol has read them',
+        () => !room.hasNewMessages && room.notificationCount == 0,
+      );
+
+      // The chat list still shows the later message
+      final edit = await bobs.sendTextEvent(
+        '* Spel i kveld kl. 20?',
+        editEventId: question,
+      );
+      final reaction = await bobs.sendReaction(question!, '👍');
+      final timeline = await room.getTimeline();
+      try {
+        await eventually(
+          'carol gets the edit and the reaction',
+          () =>
+              timeline.events.any((event) => event.eventId == edit) &&
+              timeline.events.any((event) => event.eventId == reaction) &&
+              room.notificationCount > 0,
+        );
+      } finally {
+        timeline.cancelSubscriptions();
+      }
+      expect(room.lastEvent?.eventId, later);
+      await expectReadAfterOpening(room);
     });
   });
 }

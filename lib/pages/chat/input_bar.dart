@@ -9,6 +9,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/gruppechat/accessibility.dart';
 import 'package:fluffychat/gruppechat/bot_commands.dart';
 import 'package:fluffychat/gruppechat/matrix_group.dart';
+import 'package:fluffychat/gruppechat/room_tags.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/markdown_context_builder.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
@@ -174,7 +175,8 @@ class InputBar extends StatelessWidget {
         }
       }
     }
-    final userMatch = RegExp(r'(?:\s|^)@([-\w]+)$').firstMatch(searchText);
+    // Gruppechat: with æ, ø, å and other letters too
+    final userMatch = gruppechatTagSearch.firstMatch(searchText);
     if (userMatch != null) {
       final userSearch = userMatch[1]!.toLowerCase();
       ret.addAll(gruppechatRoleSuggestions(room, userSearch));
@@ -183,6 +185,11 @@ class InputBar extends StatelessWidget {
         if (ret.length > maxResults) {
           break;
         }
+      }
+      // Gruppechat: other group chats, tagged as a link to them
+      for (final suggestion in gruppechatRoomSuggestions(room, userSearch)) {
+        if (ret.length > maxResults) break;
+        ret.add(suggestion);
       }
     }
     final roomMatch = RegExp(r'(?:\s|^)#([-\w]+)$').firstMatch(searchText);
@@ -411,21 +418,22 @@ class InputBar extends StatelessWidget {
     if (suggestion['type'] == 'user') {
       insertText = '${suggestion['mention']!} ';
       startText = replaceText.replaceAllMapped(
-        RegExp(r'(\s|^)(@[-\w]+)$'),
+        gruppechatTypedTag,
         (Match m) => '${m[1]}$insertText',
       );
     }
     if (suggestion['type'] == 'role') {
       insertText = '${suggestion['mention']!} ';
       startText = replaceText.replaceAllMapped(
-        RegExp(r'(\s|^)(@[-\w]+)$'),
+        gruppechatTypedTag,
         (Match m) => '${m[1]}$insertText',
       );
     }
     if (suggestion['type'] == 'room') {
-      insertText = '${suggestion['mxid']!} ';
+      // Gruppechat: a room picked after «@» is tagged by its name
+      insertText = '${suggestion['mention'] ?? suggestion['mxid']!} ';
       startText = replaceText.replaceAllMapped(
-        RegExp(r'(\s|^)(#[-\w]+)$'),
+        gruppechatTypedTag,
         (Match m) => '${m[1]}$insertText',
       );
     }
