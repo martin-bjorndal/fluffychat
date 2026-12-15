@@ -5,7 +5,9 @@
 
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/gruppechat/room_tags.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/user_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
@@ -174,6 +176,15 @@ class UrlLauncher {
       servers.addAll(identityParts.via);
       if (!context.mounted) return;
       if (room != null) {
+        // Gruppechat: a link to a chat you are invited to accepts the invite
+        if (room.membership == Membership.invite) {
+          final joinResult = await showFutureLoadingDialog(
+            context: context,
+            future: () => gruppechatAcceptInvite(room!),
+            exceptionContext: ExceptionContext.joinRoom,
+          );
+          if (joinResult.error != null || !context.mounted) return;
+        }
         if (room.isSpace) {
           // TODO: Implement navigate to space
           context.go('/rooms/${room.id}');

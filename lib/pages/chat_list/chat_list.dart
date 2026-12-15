@@ -13,6 +13,7 @@ import 'package:fluffychat/gruppechat/camera.dart';
 import 'package:fluffychat/gruppechat/chat_reading.dart';
 import 'package:fluffychat/gruppechat/device_warning.dart';
 import 'package:fluffychat/gruppechat/membership.dart';
+import 'package:fluffychat/gruppechat/room_tags.dart';
 import 'package:fluffychat/gruppechat/update_check.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_view.dart';
@@ -133,14 +134,8 @@ class ChatListController extends State<ChatList>
     if (room.membership == Membership.invite) {
       final joinResult = await showFutureLoadingDialog(
         context: context,
-        future: () async {
-          final waitForRoom = room.client.waitForRoomInSync(
-            room.id,
-            join: true,
-          );
-          await room.join();
-          await waitForRoom;
-        },
+        // Gruppechat: shared with links to the room (room_tags.dart)
+        future: () => gruppechatAcceptInvite(room),
         exceptionContext: ExceptionContext.joinRoom,
       );
       if (joinResult.error != null) return;

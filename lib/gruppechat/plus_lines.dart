@@ -6,6 +6,7 @@
 // message instead of becoming a bullet. «-» and «*» still make lists, and all
 // other formatting is as before.
 
+import 'package:fluffychat/gruppechat/room_tags.dart';
 import 'package:fluffychat/gruppechat/spoilers.dart';
 import 'package:matrix/matrix.dart';
 // The SDK's own markdown, as Room.sendTextEvent uses it
@@ -72,7 +73,8 @@ String? gruppechatFormattedBody(Room room, String text) {
   final html = markdown(
     gruppechatKeepPlusAsText(text, latex: latex),
     getEmotePacks: () => room.getImagePacksFlat(ImagePackUsage.emoticon),
-    getMention: room.getMention,
+    // A member, or another group chat tagged as @[Name] (room_tags.dart)
+    getMention: gruppechatGetMention(room),
     convertLinebreaks: room.client.convertLinebreaksInFormatting,
     enableLatex: latex,
   );
@@ -91,7 +93,8 @@ String? gruppechatFormattedBody(Room room, String text) {
 /// Sends [text] to [room] as Room.sendTextEvent does, but with a «+» at the
 /// start of a line kept as text ([gruppechatKeepPlusAsText]). A command
 /// (when [parseCommands] and [text] starts with «/») goes to the SDK as
-/// before, as does text without such a «+». Text that is one `||…||`, or
+/// before, as does text without such a «+» or a tagged group chat
+/// (lib/gruppechat/room_tags.dart). Text that is one `||…||`, or
 /// all of it when [sendAsSpoiler], is hidden whole until it is tapped open
 /// (lib/gruppechat/spoilers.dart).
 Future<String?> gruppechatSendText(
@@ -110,6 +113,7 @@ Future<String?> gruppechatSendText(
   final isCommand = spoiler == null && parseCommands && text.startsWith('/');
   if (isCommand ||
       (spoiler == null &&
+          !gruppechatHasRoomTag(room, text) &&
           gruppechatKeepPlusAsText(
                 text,
                 latex: room.client.enableLatexMarkdown,
